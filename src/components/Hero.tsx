@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import { STUDENT_BUNDLE_OFFER } from '../utils/pricing';
 import { AppRoute } from '../utils/router';
+import { SkillVisualizationSection } from './SkillVisualizationSection';
+import { ProjectsCatalogSection } from './ProjectsCatalogSection';
 import { WhyHariSection } from './WhyHariSection';
 
 interface HeroProps {
@@ -217,10 +219,16 @@ export const Hero: React.FC<HeroProps> = ({ onNavigate, onOpenAiModal }) => {
         </div>
       </div>
 
-      {/* Focused Why Choose Hari + 100% Refund Guarantee Showcase */}
+      {/* Interactive Skill Set Visualization (5 Engineering Domains & Stack Matrix) */}
       <div className="mt-16">
-        <WhyHariSection onNavigate={onNavigate} />
+        <SkillVisualizationSection onNavigate={onNavigate} />
       </div>
+
+      {/* Curated Flagship Engineering Projects Preview */}
+      <ProjectsCatalogSection mode="home" onNavigate={onNavigate} />
+
+      {/* Focused Why Choose Hari + 100% Refund Guarantee Showcase */}
+      <WhyHariSection onNavigate={onNavigate} />
     </section>
   );
 };
