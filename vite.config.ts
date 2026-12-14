@@ -1,11 +1,32 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, type Plugin} from 'vite';
+
+function ogOriginTransformPlugin(): Plugin {
+  const siteOrigin =
+    process.env.SITE_URL?.trim() ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
+      : null) ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL.trim()}` : null);
+
+  return {
+    name: 'og-origin-transform',
+    transformIndexHtml(html) {
+      if (!siteOrigin || siteOrigin === 'https://build-with-hari.vercel.app') {
+        return html;
+      }
+      return html
+        .split('https://build-with-hari.vercel.app')
+        .join(siteOrigin.replace(/\/$/, ''));
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), ogOriginTransformPlugin()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

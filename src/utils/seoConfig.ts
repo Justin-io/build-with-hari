@@ -62,9 +62,9 @@ export const SEO_DATA: SeoConfig = {
   ogTitle: 'Build With Hari : Student Project Offer',
   ogDescription:
     'First 25 students get a complete project, PPT, report and documentation for just ₹999.',
-  ogImagePath: '/assets/aistudio/file_00000000767482118d1987ce2face695_bf40fb63.png',
-  ogImageWidth: 1448,
-  ogImageHeight: 1086,
+  ogImagePath: '/og-offer-preview.jpg?v=2',
+  ogImageWidth: 1200,
+  ogImageHeight: 900,
   studentOffer: {
     priceINR: 999,
     slotsLimit: 25,

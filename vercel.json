@@ -3,6 +3,16 @@
   "framework": "vite",
   "buildCommand": "vite build",
   "outputDirectory": "dist",
+  "headers": [
+    {
+      "source": "/og-offer-preview.jpg",
+      "headers": [
+        { "key": "Content-Type", "value": "image/jpeg" },
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" },
+        { "key": "Access-Control-Allow-Origin", "value": "*" }
+      ]
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",
@@ -13,7 +23,7 @@
       "destination": "https://build-by-hari-api-308291525318.asia-south1.run.app/api/healthz"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api/|assets/|og-offer-preview\\.jpg|favicon\\.svg|og-image\\.svg|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/index.html"
     }
   ]

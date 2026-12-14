@@ -68,10 +68,10 @@ test('OpenGraph metadata matches exact Student Project Offer title, description,
     SEO_DATA.ogDescription,
     'First 25 students get a complete project, PPT, report and documentation for just ₹999.'
   );
-  assert.equal(SEO_DATA.ogImageWidth, 1448);
-  assert.equal(SEO_DATA.ogImageHeight, 1086);
+  assert.equal(SEO_DATA.ogImageWidth, 1200);
+  assert.equal(SEO_DATA.ogImageHeight, 900);
   assert.equal(SEO_DATA.ogImageWidth / SEO_DATA.ogImageHeight, 4 / 3);
-  assert.ok(SEO_DATA.ogImagePath.endsWith('.png'));
+  assert.ok(SEO_DATA.ogImagePath.includes('/og-offer-preview.jpg'));
 
   const graphObj = generateSchemaGraph('https://build-with-hari.vercel.app');
   const nodes = graphObj['@graph'] as Array<Record<string, unknown>>;
