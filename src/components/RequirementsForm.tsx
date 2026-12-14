@@ -12,6 +12,11 @@ import {
 } from '../utils/pricing';
 import { submitEnquiry, ApiError } from '../utils/apiClient';
 import {
+  STUDIO_WHATSAPP_DISPLAY,
+  buildCustomOrderWhatsAppUrl,
+  triggerWhatsAppRedirect,
+} from '../utils/whatsapp';
+import {
   Send,
   Upload,
   CheckCircle2,
@@ -36,6 +41,7 @@ import {
 interface RequirementsFormProps {
   attachedConfig: ProjectConfig | null;
   attachedTotalINR: number | null;
+  aiPrefill?: { projectTitle: string; summary: string } | null;
   onClearAttachedEstimate: () => void;
   onEditEstimate?: () => void;
 }
@@ -69,6 +75,7 @@ interface ValidationErrors {
 export const RequirementsForm: React.FC<RequirementsFormProps> = ({
   attachedConfig,
   attachedTotalINR,
+  aiPrefill,
   onClearAttachedEstimate,
   onEditEstimate,
 }) => {
@@ -98,6 +105,7 @@ export const RequirementsForm: React.FC<RequirementsFormProps> = ({
     referenceId: string;
     submittedAt: string;
     savedEstimate: EstimateResult | null;
+    whatsappUrl: string;
   } | null>(null);
 
   // Compute live estimate breakdown from attachedConfig
@@ -106,19 +114,26 @@ export const RequirementsForm: React.FC<RequirementsFormProps> = ({
     return calculateEstimate(attachedConfig);
   }, [attachedConfig]);
 
-  // Prepopulate title and budget when attachedConfig changes
+  // Prepopulate title, requirements summary, and budget when attachedConfig or aiPrefill changes
   useEffect(() => {
     if (attachedConfig) {
       const typeMeta = PROJECT_TYPES[attachedConfig.projectType];
       setFormData((prev) => ({
         ...prev,
-        projectTitle: prev.projectTitle || `${typeMeta?.name || 'Project'} Build`,
+        projectTitle:
+          aiPrefill?.projectTitle ||
+          prev.projectTitle ||
+          (attachedConfig.projectType === 'student_bundle_999'
+            ? '₹999 First 25 Students Complete Project Bundle'
+            : `${typeMeta?.name || 'Project'} Build`),
+        detailedRequirements:
+          prev.detailedRequirements || aiPrefill?.summary || prev.detailedRequirements,
         budgetRange: attachedTotalINR
           ? `Around ${formatINR(attachedTotalINR)}`
           : prev.budgetRange,
       }));
     }
-  }, [attachedConfig, attachedTotalINR]);
+  }, [attachedConfig, attachedTotalINR, aiPrefill]);
 
   const handleScrollToPricing = () => {
     if (onEditEstimate) {
@@ -214,16 +229,31 @@ export const RequirementsForm: React.FC<RequirementsFormProps> = ({
         uploadedFile: uploadedFile ? { name: uploadedFile.name, size: uploadedFile.size } : null,
       });
 
+      const finalEstimate = response.savedEstimate || estimateResult;
+      const waUrl = buildCustomOrderWhatsAppUrl({
+        fullName: formData.fullName.trim(),
+        contactMethod: formData.contactMethod.trim(),
+        college: formData.college.trim() || undefined,
+        department: formData.department.trim() || undefined,
+        projectTitle: formData.projectTitle.trim(),
+        academicContext: formData.academicContext,
+        deadline: formData.deadline.trim(),
+        techStack: formData.techStack.trim() || undefined,
+        detailedRequirements: formData.detailedRequirements.trim(),
+        referenceId: response.referenceId,
+        attachedConfig,
+        estimateResult: finalEstimate,
+      });
+
       setSubmissionSuccess({
         referenceId: response.referenceId,
         submittedAt: response.submittedAt,
-        savedEstimate: response.savedEstimate || estimateResult,
+        savedEstimate: finalEstimate,
+        whatsappUrl: waUrl,
       });
       setIsSubmitting(false);
-      const el = document.getElementById('custom-request');
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+      triggerWhatsAppRedirect(waUrl);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err: any) {
       setIsSubmitting(false);
       if (err instanceof ApiError && err.fieldErrors) {
@@ -236,65 +266,22 @@ export const RequirementsForm: React.FC<RequirementsFormProps> = ({
     }
   };
 
-  // WhatsApp formatted inquiry link
-  const generateWhatsAppUrl = () => {
-    const phone = '919000000000'; // Studio routing direct link
-    let orderSummaryText = 'Direct Custom Scope Inquiry';
-
-    if (attachedConfig && estimateResult) {
-      const typeMeta = PROJECT_TYPES[attachedConfig.projectType];
-      const activeMicroCount = Object.values(attachedConfig.microAddOns || {}).reduce((a, b) => a + b, 0);
-      const activeLargerCount = (attachedConfig.selectedLargerAddOns || []).length;
-
-      const lines = [
-        `*Project:* ${typeMeta?.name || 'Custom'} (${COMPLEXITY_CONFIG[attachedConfig.complexity]?.label})`,
-        `*Base Package:* ${formatINR(estimateResult.basePrice)}`,
-      ];
-
-      if (estimateResult.pagesPrice > 0) {
-        lines.push(`*Web Pages:* +${formatINR(estimateResult.pagesPrice)}`);
-      }
-
-      if (activeMicroCount > 0) {
-        lines.push(`*Micro Add-Ons (${activeMicroCount}):*`);
-        Object.entries(attachedConfig.microAddOns || {}).forEach(([id, qty]) => {
-          if (qty > 0) {
-            const m = MICRO_ADD_ON_OPTIONS.find((opt) => opt.id === id);
-            if (m) lines.push(`  - ${qty}x ${m.name}: ${formatINR(qty * m.price)}`);
-          }
-        });
-      }
-
-      if (activeLargerCount > 0) {
-        lines.push(`*Deliverables (${activeLargerCount}):*`);
-        attachedConfig.selectedLargerAddOns.forEach((id) => {
-          const l = LARGER_ADD_ON_OPTIONS.find((opt) => opt.id === id);
-          if (l) lines.push(`  - ${l.name}: ${formatINR(l.price)}`);
-        });
-      }
-
-      lines.push(`*Turnaround:* ${DELIVERY_OPTIONS[attachedConfig.deliverySpeed]?.label}`);
-      lines.push(`*Indicative Total:* ${formatINR(estimateResult.totalINR)}`);
-      orderSummaryText = lines.join('\n');
-    }
-
-    const message =
-      `*BUILD WITH HARI — PROJECT INQUIRY*\n` +
-      `------------------------------------\n` +
-      `👤 *Student Details*\n` +
-      `• *Name:* ${formData.fullName || 'Student'}\n` +
-      `• *Contact:* ${formData.contactMethod || 'Via WhatsApp'}\n` +
-      `• *Topic:* ${formData.projectTitle || 'New Project'}\n` +
-      `• *Deadline:* ${formData.deadline || 'Flexible'}\n` +
-      `• *Context:* ${formData.academicContext}\n\n` +
-      `📋 *Project Cart & Estimate Breakdown:*\n` +
-      `${orderSummaryText}\n\n` +
-      `*Brief Scope:* ${formData.detailedRequirements ? formData.detailedRequirements.slice(0, 140) + '...' : 'Please review my requirements.'}\n` +
-      `------------------------------------\n` +
-      `Looking forward to confirming scope and timeline with Hari.`;
-
-    return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
-  };
+  // Dynamic WhatsApp formatted inquiry link targeting +91 75102 55646
+  const generateWhatsAppUrl = () =>
+    buildCustomOrderWhatsAppUrl({
+      fullName: formData.fullName.trim(),
+      contactMethod: formData.contactMethod.trim(),
+      college: formData.college.trim() || undefined,
+      department: formData.department.trim() || undefined,
+      projectTitle: formData.projectTitle.trim(),
+      academicContext: formData.academicContext,
+      deadline: formData.deadline.trim(),
+      techStack: formData.techStack.trim() || undefined,
+      detailedRequirements: formData.detailedRequirements.trim(),
+      referenceId: submissionSuccess?.referenceId,
+      attachedConfig,
+      estimateResult: submissionSuccess?.savedEstimate || estimateResult,
+    });
 
   // Helper to count active add-ons
   const microAddOnItems = useMemo(() => {
@@ -331,21 +318,20 @@ export const RequirementsForm: React.FC<RequirementsFormProps> = ({
   }, [attachedConfig]);
 
   return (
-    <section id="custom-request" className="py-20 sm:py-28 relative scroll-mt-10">
-      <div className="max-w-[1240px] mx-auto px-5 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+    <section id="custom-request" className="pt-24 pb-20 sm:pt-28 sm:pb-24 relative scroll-mt-10">
+      <div className="max-w-[1160px] mx-auto px-5 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Child 1: Section Header */}
         <div className="lg:col-span-12 max-w-2xl mb-2 sm:mb-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#4778F5]/10 text-[#4778F5] text-xs font-semibold tracking-wider uppercase mb-3">
-            <ShoppingBag className="w-3.5 h-3.5" />
-            <span>Project Cart & Requirements Checkout</span>
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#171717] mb-3">
+          <p className="text-xs font-semibold tracking-wider uppercase text-[#4778F5] mb-1.5">
+            Project Cart &amp; Requirements Checkout
+          </p>
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#171717] mb-2">
             {attachedConfig ? 'Review Your Project Cart & Finalize Scope' : 'Submit Project Requirements & Get a Quote'}
-          </h2>
-          <p className="text-base sm:text-lg text-[#6B6B73]">
+          </h1>
+          <p className="text-sm sm:text-base text-[#52525B]">
             {attachedConfig
-              ? 'Your configured items and micro add-ons are itemized below. Provide your college context and problem statement to confirm development directly with Hari.'
-              : 'Describe your syllabus, problem statement, or custom build idea. Hari will personally review the scope and provide an itemized quote within 4–6 hours.'}
+              ? 'Your configured items are itemized beside the form. Submitting registers your quote and opens WhatsApp directly with all details prefilled.'
+              : 'Describe your syllabus, problem statement, or custom build idea. Submitting logs your request and opens WhatsApp with Hari Nandan K.'}
           </p>
         </div>
 
@@ -370,7 +356,7 @@ export const RequirementsForm: React.FC<RequirementsFormProps> = ({
                 {submissionSuccess.referenceId}
               </span>
               . Hari Nandan K. will personally review your syllabus specifications and respond via{' '}
-              <span className="font-semibold text-[#171717]">{formData.contactMethod}</span> within 4–6 hours.
+              <span className="font-semibold text-[#171717]">{formData.contactMethod}</span> within 4-6 hours.
             </p>
 
             {/* Itemized Order Receipt Snapshot */}
@@ -420,13 +406,13 @@ export const RequirementsForm: React.FC<RequirementsFormProps> = ({
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <a
-                href={generateWhatsAppUrl()}
+                href={submissionSuccess.whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 text-xs font-semibold text-white bg-[#16A34A] hover:bg-[#15803D] rounded-full transition-all shadow-sm"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 text-xs font-semibold text-white bg-[#16A34A] hover:bg-[#15803D] rounded-xl transition-all shadow-sm"
               >
                 <MessageSquare className="w-4 h-4" />
-                <span>Open in WhatsApp for Faster Review</span>
+                <span>Open WhatsApp Chat ({STUDIO_WHATSAPP_DISPLAY})</span>
               </a>
 
               <button
@@ -613,7 +599,7 @@ export const RequirementsForm: React.FC<RequirementsFormProps> = ({
                           </div>
                         ) : (
                           <div className="p-3 rounded-xl bg-[#F5F5F7]/70 border border-dashed border-[#E4E4E7] text-center text-[11px] text-[#8E8E93]">
-                            No micro add-ons selected ({formatINR(10)}–{formatINR(30)} per tweak).
+                            No micro add-ons selected ({formatINR(10)}-{formatINR(30)} per tweak).
                             <button
                               type="button"
                               onClick={handleScrollToPricing}
@@ -700,7 +686,7 @@ export const RequirementsForm: React.FC<RequirementsFormProps> = ({
                           <span>Want instant pricing with micro-edits?</span>
                         </div>
                         <p className="text-[11px] text-[#6B6B73] mb-2.5">
-                          Explore our transparent base builds starting from ₹599 with ₹10–₹30 micro add-ons.
+                          Explore our transparent base builds starting from ₹599 with ₹10-₹30 micro add-ons.
                         </p>
                         <button
                           type="button"
@@ -765,7 +751,7 @@ export const RequirementsForm: React.FC<RequirementsFormProps> = ({
                         <span className="text-[11px] text-[#8E8E93]">Milestone-based, no surprises</span>
                       </div>
                       <span className="text-xs font-semibold text-[#4778F5]">
-                        Custom Quote in 4–6 hrs
+                        Custom Quote in 4-6 hrs
                       </span>
                     </div>
                   )}
@@ -782,7 +768,7 @@ export const RequirementsForm: React.FC<RequirementsFormProps> = ({
                     </div>
                     <div className="flex items-center gap-1.5">
                       <ShieldCheck className="w-3.5 h-3.5 text-[#16A34A] shrink-0" />
-                      <span>Personal developer response in 4–6 business hours</span>
+                      <span>Personal developer response in 4-6 business hours</span>
                     </div>
                   </div>
                 </div>

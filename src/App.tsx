@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { FluidMagneticBackground } from './components/FluidMagneticBackground';
 import { FerrofluidSphere } from './components/FerrofluidSphere';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
+import { ClaimBundlePage } from './components/ClaimBundlePage';
 import { ServicesSection } from './components/ServicesSection';
 import { SelectedWork } from './components/SelectedWork';
 import { ProcessSection } from './components/ProcessSection';
@@ -11,120 +13,200 @@ import { RequirementsForm } from './components/RequirementsForm';
 import { TrustSection } from './components/TrustSection';
 import { FounderSection } from './components/FounderSection';
 import { AcademicIntegritySection } from './components/AcademicIntegritySection';
+import { WhyHariSection } from './components/WhyHariSection';
+import { RefundPolicyPage } from './components/RefundPolicyPage';
 import { Footer } from './components/Footer';
 import { AiDocumentEstimatorModal } from './components/AiDocumentEstimatorModal';
-import { AiEstimatorFab } from './components/AiEstimatorFab';
 import { ProjectTypeId, ProjectConfig } from './utils/pricing';
+import { AppRoute, getRouteMeta, parseRoute } from './utils/router';
 
 export default function App() {
-  // Configurator state carried over to custom request form
+  const [currentRoute, setCurrentRoute] = useState<AppRoute>(() =>
+    parseRoute(window.location.pathname, window.location.hash)
+  );
+
+  // Configurator state carried over to custom checkout page
   const [selectedProjectType, setSelectedProjectType] = useState<ProjectTypeId>('web_app');
   const [attachedConfig, setAttachedConfig] = useState<ProjectConfig | null>(null);
   const [attachedTotalINR, setAttachedTotalINR] = useState<number | null>(null);
+  const [aiPrefill, setAiPrefill] = useState<{ projectTitle: string; summary: string } | null>(null);
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
 
-  const scrollToSection = (id: string) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+  const navigate = useCallback((route: AppRoute) => {
+    setCurrentRoute(route);
+    if (window.location.pathname !== route || window.location.hash) {
+      window.history.pushState({}, '', route);
     }
-  };
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
 
-  const handleStartProjectClick = () => {
-    scrollToSection('custom-request');
-  };
+  useEffect(() => {
+    const handlePopState = () => {
+      setCurrentRoute(parseRoute(window.location.pathname, window.location.hash));
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
-  const handleBuildEstimateClick = () => {
-    scrollToSection('pricing');
-  };
-
-  const handleExploreWorkClick = () => {
-    scrollToSection('work');
-  };
+  useEffect(() => {
+    const meta = getRouteMeta(currentRoute);
+    document.title = meta.title;
+  }, [currentRoute]);
 
   const handleSelectServiceCategory = (typeId: ProjectTypeId) => {
     setSelectedProjectType(typeId);
-    scrollToSection('pricing');
+    navigate('/custom-pricing');
   };
 
   const handleSelectDocumentation = () => {
-    scrollToSection('pricing');
+    navigate('/claim-999');
   };
 
   const handleContinueWithEstimate = (config: ProjectConfig, totalINR: number) => {
     setAttachedConfig(config);
     setAttachedTotalINR(totalINR);
-    scrollToSection('custom-request');
+    navigate('/checkout');
   };
 
-  const handleApplyAiPlan = (config: ProjectConfig, totalINR: number) => {
+  const handleApplyAiPlan = (
+    config: ProjectConfig,
+    totalINR: number,
+    projectTitle: string,
+    summary: string
+  ) => {
     setAttachedConfig(config);
     setAttachedTotalINR(totalINR);
-    setSelectedProjectType(config.projectType);
-    scrollToSection('custom-request');
+    setAiPrefill({ projectTitle, summary });
+    if (config.projectType !== 'student_bundle_999') {
+      setSelectedProjectType(config.projectType);
+    }
+    navigate('/checkout');
   };
 
   const handleClearAttachedEstimate = () => {
     setAttachedConfig(null);
     setAttachedTotalINR(null);
+    setAiPrefill(null);
   };
 
   return (
     <div className="relative min-h-screen bg-[#F5F5F7] text-[#171717] selection:bg-[#4778F5] selection:text-white font-sans antialiased overflow-x-hidden">
-      {/* Interactive 3D Reflective Floating Ferrofluid Sphere */}
-      <FerrofluidSphere />
+      {/* Keep interactive 3D visuals strictly on Home so dedicated pages stay completely uncluttered */}
+      {currentRoute === '/' && (
+        <>
+          <FerrofluidSphere />
+          <FluidMagneticBackground />
+        </>
+      )}
 
-      {/* Interactive Fluid Magnetic Background Field */}
-      <FluidMagneticBackground />
-
-      {/* Main Studio Content Structure */}
+      {/* Main Studio Shell */}
       <div className="relative z-10 flex flex-col min-h-screen">
-        <Navbar onStartProjectClick={handleStartProjectClick} />
+        <Navbar currentRoute={currentRoute} onNavigate={navigate} />
 
         <main className="flex-1">
-          <Hero
-            onBuildEstimateClick={handleBuildEstimateClick}
-            onExploreWorkClick={handleExploreWorkClick}
-            onUploadDocEstimateClick={() => setIsAiModalOpen(true)}
-          />
+          {currentRoute === '/' && (
+            <Hero
+              onNavigate={navigate}
+              onOpenAiModal={() => setIsAiModalOpen(true)}
+            />
+          )}
 
-          <ServicesSection
-            onSelectCategory={handleSelectServiceCategory}
-            onSelectDocumentation={handleSelectDocumentation}
-          />
+          {currentRoute === '/claim-999' && (
+            <ClaimBundlePage onNavigate={navigate} />
+          )}
 
-          <SelectedWork />
+          {currentRoute === '/custom-pricing' && (
+            <PricingConfigurator
+              initialProjectType={selectedProjectType}
+              onContinueWithEstimate={handleContinueWithEstimate}
+              onCustomProjectClick={() => navigate('/checkout')}
+              onNavigate={navigate}
+              onOpenAiModal={() => setIsAiModalOpen(true)}
+            />
+          )}
 
-          <ProcessSection />
+          {currentRoute === '/checkout' && (
+            <RequirementsForm
+              attachedConfig={attachedConfig}
+              attachedTotalINR={attachedTotalINR}
+              aiPrefill={aiPrefill}
+              onClearAttachedEstimate={handleClearAttachedEstimate}
+              onEditEstimate={() => navigate('/custom-pricing')}
+            />
+          )}
 
-          <PricingConfigurator
-            initialProjectType={selectedProjectType}
-            onContinueWithEstimate={handleContinueWithEstimate}
-            onCustomProjectClick={() => scrollToSection('custom-request')}
-          />
+          {currentRoute === '/work' && (
+            <div className="pt-24">
+              <div className="max-w-[1160px] mx-auto px-5 sm:px-8 pb-4">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E4E4E7] pb-6">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#4778F5] mb-1.5">
+                      Portfolio &amp; Engineering Services
+                    </p>
+                    <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#171717]">
+                      Selected Work &amp; Capabilities
+                    </h1>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/claim-999')}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#4778F5] hover:bg-[#3360D4] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <span>Claim ₹999 Bundle</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
 
-          <RequirementsForm
-            attachedConfig={attachedConfig}
-            attachedTotalINR={attachedTotalINR}
-            onClearAttachedEstimate={handleClearAttachedEstimate}
-          />
+              <SelectedWork />
 
-          <TrustSection />
+              <ServicesSection
+                onSelectCategory={handleSelectServiceCategory}
+                onSelectDocumentation={handleSelectDocumentation}
+              />
+            </div>
+          )}
 
-          <AcademicIntegritySection />
+          {currentRoute === '/about' && (
+            <div className="pt-24">
+              <div className="max-w-[1160px] mx-auto px-5 sm:px-8 pb-4">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E4E4E7] pb-6">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#4778F5] mb-1.5">
+                      Founder, Workflow &amp; Standards
+                    </p>
+                    <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#171717]">
+                      About Build With Hari
+                    </h1>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/claim-999')}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#4778F5] hover:bg-[#3360D4] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <span>Claim ₹999 Bundle</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
 
-          <FounderSection />
+              <FounderSection />
+              <WhyHariSection onNavigate={navigate} compact />
+              <ProcessSection />
+              <TrustSection onNavigate={navigate} />
+              <AcademicIntegritySection />
+            </div>
+          )}
+
+          {currentRoute === '/refund-policy' && (
+            <RefundPolicyPage onNavigate={navigate} />
+          )}
         </main>
 
-        <Footer
-          onStartProjectClick={handleStartProjectClick}
-          onBuildEstimateClick={handleBuildEstimateClick}
-        />
+        <Footer onNavigate={navigate} />
 
-        {/* Dedicated Floating Action Button (FAB) for AI Syllabus Estimator */}
-        <AiEstimatorFab onClick={() => setIsAiModalOpen(true)} />
-
-        {/* AI Document Scope & Budget Estimator Modal powered by Gemini 3.1 Flash Lite */}
+        {/* AI Document Scope & Budget Estimator Modal powered by Server-side JS OCR + Groq Fastest Model */}
         <AiDocumentEstimatorModal
           isOpen={isAiModalOpen}
           onClose={() => setIsAiModalOpen(false)}

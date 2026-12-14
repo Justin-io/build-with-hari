@@ -7,7 +7,7 @@ import { createRateLimiter } from './rateLimiter';
 import { EnquirySubmissionSchema, EstimateDocRequestSchema } from './schemas';
 import { calculateAuthoritativeEstimate } from './pricingEngine';
 import { persistEnquiry } from './firestore';
-import { processDocumentEstimation } from './geminiService';
+import { processDocumentWithOcrAndGroq } from './groqService';
 
 declare global {
   namespace Express {
@@ -17,7 +17,38 @@ declare global {
   }
 }
 
-export function createApp(): express.Express {
+export interface CreateAppOptions {
+  /**
+   * When true, allows frontend SPA middleware (Vite in dev, dist/ static in prod)
+   * to serve `/` and non-API routes, and omits `X-Frame-Options: DENY` so the app
+   * renders inside embedded preview frames.
+   */
+  serveFrontend?: boolean;
+}
+
+export function attachErrorHandler(app: express.Express): void {
+  // Global Error Boundary Handler
+  app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
+    logger.error('Unhandled server exception', {
+      traceId: req.traceId,
+      error: err?.message,
+      stack: config.nodeEnv === 'development' ? err?.stack : undefined,
+    });
+
+    const statusCode = err.status || err.statusCode || 500;
+    res.status(statusCode).json({
+      error: statusCode === 400 ? 'Bad Request' : 'Internal Server Error',
+      message:
+        config.nodeEnv === 'development'
+          ? err?.message || 'An unexpected error occurred.'
+          : 'An unexpected internal error occurred. Please try again later.',
+      traceId: req.traceId,
+    });
+  });
+}
+
+export function createApp(options: CreateAppOptions = {}): express.Express {
+  const { serveFrontend = false } = options;
   const app = express();
 
   // Trust Cloud Run / Google Cloud Load Balancer proxy headers for accurate per-IP rate limiting
@@ -35,7 +66,9 @@ export function createApp(): express.Express {
   // 2. Security Headers Middleware
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'DENY');
+    if (!serveFrontend) {
+      res.setHeader('X-Frame-Options', 'DENY');
+    }
     res.setHeader('X-XSS-Protection', '1; mode=block');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     next();
@@ -97,21 +130,26 @@ export function createApp(): express.Express {
   // ROUTES
   // ==========================================
 
-  // Root API Descriptor
-  app.get('/', (_req: Request, res: Response) => {
+  const apiDescriptorHandler = (_req: Request, res: Response) => {
     res.status(200).json({
       service: 'build-by-hari-api',
       status: 'online',
       description: 'BUILD WITH HARI Studio Backend API',
       version: '1.0.0',
-      frontendOrigin: 'Vercel',
+      frontendOrigin: serveFrontend ? 'same-origin' : 'Vercel',
       endpoints: {
         health: '/api/healthz',
         enquiries: 'POST /api/enquiries',
         estimator: 'POST /api/estimate-doc',
       },
     });
-  });
+  };
+
+  // Root API Descriptor (only on `/` in API-only mode; always available on `/api`)
+  app.get('/api', apiDescriptorHandler);
+  if (!serveFrontend) {
+    app.get('/', apiDescriptorHandler);
+  }
 
   // 3.1 Health endpoints (supporting internal probes and public proxies)
   app.get(['/healthz', '/api/healthz', '/api/health'], (req: Request, res: Response) => {
@@ -158,14 +196,14 @@ export function createApp(): express.Express {
     }
   });
 
-  // 3.3 AI Syllabus & Document Estimator endpoint
+  // 3.3 AI Syllabus & Document Estimator endpoint (Server-side JS OCR -> Groq Fastest Model)
   app.post('/api/estimate-doc', aiLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parseResult = EstimateDocRequestSchema.safeParse(req.body);
       if (!parseResult.success) {
         res.status(400).json({
           error: 'Validation Error',
-          message: 'Please provide a valid document (PDF, DOCX, TXT) or project requirements notes.',
+          message: 'Please provide a valid document (PDF, DOCX, TXT, PNG, JPG, WEBP) or project requirements notes.',
           fieldErrors: parseResult.error.flatten().fieldErrors,
           traceId: req.traceId,
         });
@@ -173,13 +211,16 @@ export function createApp(): express.Express {
       }
 
       const validatedInput = parseResult.data;
-      const result = await processDocumentEstimation(validatedInput, req.traceId);
+      const result = await processDocumentWithOcrAndGroq(validatedInput, req.traceId);
 
       res.status(200).json({
         success: true,
         plan: result.plan,
         analyzedFileName: result.analyzedFileName,
         modelUsed: result.modelUsed,
+        ocrMethod: result.ocrMethod,
+        extractedChars: result.extractedChars,
+        authoritativeEstimate: result.authoritativeEstimate,
         fallbackNotice: result.fallbackNotice,
         traceId: req.traceId,
       });
@@ -188,33 +229,28 @@ export function createApp(): express.Express {
     }
   });
 
-  // 404 Handler for undefined API routes (Backend Only)
-  app.use((req: Request, res: Response) => {
-    res.status(404).json({
-      error: 'Not Found',
-      message: `The endpoint ${req.method} ${req.path} does not exist on build-by-hari-api. Frontend is hosted on Vercel (https://justinalexia.vercel.app/).`,
-      traceId: req.traceId,
+  // 404 Handler
+  if (serveFrontend) {
+    // Only return JSON 404 for unmatched /api/* endpoints; allow SPA routes to pass to frontend middleware
+    app.use('/api', (req: Request, res: Response) => {
+      res.status(404).json({
+        error: 'Not Found',
+        message: `The API endpoint ${req.method} ${req.originalUrl} does not exist.`,
+        traceId: req.traceId,
+      });
     });
-  });
+  } else {
+    // Backend-only mode: return 404 JSON for all unmatched routes
+    app.use((req: Request, res: Response) => {
+      res.status(404).json({
+        error: 'Not Found',
+        message: `The endpoint ${req.method} ${req.path} does not exist on build-by-hari-api. Frontend is hosted on Vercel (https://justinalexia.vercel.app/).`,
+        traceId: req.traceId,
+      });
+    });
 
-  // Global Error Boundary Handler
-  app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
-    logger.error('Unhandled server exception', {
-      traceId: req.traceId,
-      error: err?.message,
-      stack: config.nodeEnv === 'development' ? err?.stack : undefined,
-    });
-
-    const statusCode = err.status || err.statusCode || 500;
-    res.status(statusCode).json({
-      error: statusCode === 400 ? 'Bad Request' : 'Internal Server Error',
-      message:
-        config.nodeEnv === 'development'
-          ? err?.message || 'An unexpected error occurred.'
-          : 'An unexpected internal error occurred. Please try again later.',
-      traceId: req.traceId,
-    });
-  });
+    attachErrorHandler(app);
+  }
 
   return app;
 }

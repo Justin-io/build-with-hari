@@ -4,6 +4,7 @@
  */
 
 export type ProjectTypeId = 
+  | 'student_bundle_999'
   | 'web_app'
   | 'python_script'
   | 'data_science'
@@ -92,8 +93,53 @@ export interface ProjectTypeMeta {
   isSubjectToReview?: boolean;
 }
 
+// 0. LIMITED STUDENT OFFER METADATA (First 25 Students: ₹999 Flat Complete Bundle)
+export const STUDENT_BUNDLE_OFFER = {
+  id: 'student_bundle_999' as const,
+  badge: 'First 25 Students Offer',
+  title: 'Complete Student Project Bundle',
+  priceINR: 999,
+  standardCombinedValueINR: 1497, // Base project + ₹299 PPT + ₹199 Report
+  savingsINR: 498,
+  totalSlots: 25,
+  imageUrl: '/assets/aistudio/file_00000000767482118d1987ce2face695_bf40fb63.png',
+  includedHighlights: [
+    {
+      title: 'Precision-Engineered Project (Zero AI Slop)',
+      detail: 'Clean, modular, resume-worthy source code tailored to your syllabus, built and tested by Hari, not prompt-dumped.',
+    },
+    {
+      title: 'Well-Designed, Professional PPT',
+      detail: '8-10 crisp faculty-ready defense slides covering architecture, methodology, outputs, and results.',
+    },
+    {
+      title: 'Code-by-Code Docs & Formatted Report',
+      detail: 'File-by-file & function-by-function documentation plus submission-ready college/IEEE report layout.',
+    },
+    {
+      title: 'Dedicated Viva Defence Doc + 1-on-1 Handover',
+      detail: 'Curated examiner Q&A defence document and a live 1-on-1 handover session walking through your build.',
+    },
+  ],
+} as const;
+
 // 1. BASE PROJECT TYPES & PRICING
 export const PROJECT_TYPES: Record<ProjectTypeId, ProjectTypeMeta> = {
+  student_bundle_999: {
+    id: 'student_bundle_999',
+    name: '₹999 Student Project Bundle',
+    tagline: 'First 25 Students Offer · Complete Project + PPT + Report + Documentation',
+    startingPrice: 999,
+    basePrice: 999,
+    description:
+      'All-inclusive fixed ₹999 package for the first 25 students: complete working project, 8-10 slide PPT presentation, formatted report, and full documentation.',
+    scopeFeatures: [
+      { id: 'bundle_web', label: 'Web Application Track', description: 'Responsive React/HTML/CSS/JS or Flask web project included in ₹999 bundle', price: 0 },
+      { id: 'bundle_python', label: 'Python & Automation Track', description: 'Clean Python utility, CLI, or Streamlit project included in ₹999 bundle', price: 0 },
+      { id: 'bundle_datascience', label: 'Data Science & EDA Track', description: 'Jupyter notebook analysis, preprocessing & visual insights included in ₹999 bundle', price: 0 },
+      { id: 'bundle_aiml', label: 'Starter AI / ML Track', description: 'Standard supervised classifier or NLP starter model included in ₹999 bundle', price: 0 },
+    ],
+  },
   web_app: {
     id: 'web_app',
     name: 'Web & Applications',
@@ -198,7 +244,7 @@ export const COMPLEXITY_CONFIG: Record<ComplexityLevel, { label: string; price: 
   },
 };
 
-// 4. ULTRA-LOW-COST MICRO ADD-ONS (₹10 – ₹99)
+// 4. ULTRA-LOW-COST MICRO ADD-ONS (₹10 to ₹99)
 // Strictly for small adjustments to existing, working projects
 export const MICRO_ADD_ON_OPTIONS: MicroAddOnOption[] = [
   {
@@ -225,7 +271,7 @@ export const MICRO_ADD_ON_OPTIONS: MicroAddOnOption[] = [
     id: 'micro_flowchart',
     name: 'Simple flowchart',
     description: 'Clean visual flowchart diagram illustrating program logic, algorithm, or user journey.',
-    scopeLimit: 'Up to 6–8 process nodes · Vector/PNG export',
+    scopeLimit: 'Up to 6-8 process nodes · Vector/PNG export',
     price: 20,
     unitLabel: 'flowchart',
     maxQuantity: 3,
@@ -307,9 +353,9 @@ export const MICRO_ADD_ON_OPTIONS: MicroAddOnOption[] = [
 export const LARGER_ADD_ON_OPTIONS: LargerAddOnOption[] = [
   {
     id: 'larger_ppt',
-    name: 'PPT up to 8–10 slides',
+    name: 'PPT up to 8-10 slides',
     description: 'Full academic presentation with problem statement, system architecture, methodology, and results.',
-    scopeLimit: 'Complete slide deck (8–10 slides) · PPTX & PDF',
+    scopeLimit: 'Complete slide deck (8-10 slides) · PPTX & PDF',
     price: 299,
   },
   {
@@ -369,19 +415,19 @@ export const DELIVERY_OPTIONS: Record<DeliverySpeed, { label: string; surchargeR
   standard: {
     label: 'Standard Delivery',
     surchargeRate: 0,
-    timeline: '5–7 business days',
+    timeline: '5-7 business days',
     note: 'Thorough build, testing, and clean documentation.',
   },
   urgent: {
     label: 'Urgent Delivery',
     surchargeRate: 0.30,
-    timeline: '3–4 business days',
+    timeline: '3-4 business days',
     note: 'Priority queue (+30% surcharge, subject to schedule availability).',
   },
   express: {
     label: 'Express Delivery',
     surchargeRate: 0.50,
-    timeline: '24–48 hours',
+    timeline: '24-48 hours',
     note: 'Immediate turnaround (+50% surcharge, confirmed after scope review).',
   },
 };
@@ -391,18 +437,49 @@ export const DELIVERY_OPTIONS: Record<DeliverySpeed, { label: string; surchargeR
  */
 export function calculateEstimate(config: ProjectConfig): EstimateResult {
   const projectMeta = PROJECT_TYPES[config.projectType] || PROJECT_TYPES.web_app;
+  const isStudentBundle = config.projectType === 'student_bundle_999';
   const basePrice = projectMeta.basePrice;
   const complexityMeta = COMPLEXITY_CONFIG[config.complexity] || COMPLEXITY_CONFIG.basic;
-  const complexityPrice = config.projectType === 'micro_tweak' ? 0 : complexityMeta.price;
+  const complexityPrice =
+    config.projectType === 'micro_tweak' || isStudentBundle ? 0 : complexityMeta.price;
 
   const itemizedLines: ItemizedLine[] = [];
 
   if (basePrice > 0) {
     itemizedLines.push({
-      label: `${projectMeta.name} (Base Build)`,
-      detail: projectMeta.isSubjectToReview ? 'Starting base · Subject to scope confirmation' : 'Standard core build package',
+      label: isStudentBundle
+        ? 'Complete Student Project Bundle (First 25 Students)'
+        : `${projectMeta.name} (Base Build)`,
+      detail: isStudentBundle
+        ? 'Flat ₹999 bundle · Includes Working Project + PPT + Report + Documentation'
+        : projectMeta.isSubjectToReview
+        ? 'Starting base · Subject to scope confirmation'
+        : 'Standard core build package',
       amount: basePrice,
     });
+  }
+
+  if (isStudentBundle) {
+    itemizedLines.push(
+      {
+        label: 'Project Presentation (8-10 Slide PPT)',
+        detail: 'Included free inside ₹999 Student Bundle (worth ₹299)',
+        amount: 0,
+        isIncludedFree: true,
+      },
+      {
+        label: 'Formatted Academic Project Report',
+        detail: 'Included free inside ₹999 Student Bundle (worth ₹199)',
+        amount: 0,
+        isIncludedFree: true,
+      },
+      {
+        label: 'Full Technical Documentation & Setup Guide',
+        detail: 'README, dependencies, run steps & architecture notes included',
+        amount: 0,
+        isIncludedFree: true,
+      }
+    );
   }
 
   if (complexityPrice > 0) {
@@ -463,7 +540,7 @@ export function calculateEstimate(config: ProjectConfig): EstimateResult {
     config.projectType === 'data_science' && activeFeatures.includes('visualizations');
 
   const hasPresentationOrDiagrams = 
-    largerAddOnSet.has('larger_ppt');
+    largerAddOnSet.has('larger_ppt') || isStudentBundle;
 
   // Calculate Larger Add-ons
   let largerAddOnsPrice = 0;
@@ -476,6 +553,11 @@ export function calculateEstimate(config: ProjectConfig): EstimateResult {
   for (const addOnId of largerAddOnSet) {
     const largerOption = LARGER_ADD_ON_OPTIONS.find((a) => a.id === addOnId);
     if (largerOption) {
+      // Do not double-charge PPT or Report when the all-inclusive ₹999 Student Bundle is active
+      if (isStudentBundle && (addOnId === 'larger_ppt' || addOnId === 'larger_report')) {
+        continue;
+      }
+
       largerAddOnsPrice += largerOption.price;
       itemizedLines.push({
         label: largerOption.name,
@@ -589,17 +671,17 @@ export function calculateEstimate(config: ProjectConfig): EstimateResult {
 
   // Deliverables included
   const includedDeliverables = [
-    'Complete, structured source code repository (clean & commented)',
-    'README with local setup instructions and requirements.txt / package.json',
-    'Working demonstration / screen capture verification',
-    'Standard revision period for minor scope fixes',
+    'Precision-engineered, resume-ready source code (Zero AI slop, clean & modular)',
+    'Code-by-code & function-by-function technical documentation + local setup README',
+    'Dedicated Viva Defence Document with architecture & examiner Q&A preparation',
+    '1-on-1 live handover session & working demonstration verification',
   ];
 
-  if (largerAddOnSet.has('larger_ppt')) {
-    includedDeliverables.push('Project presentation slides (8–10 structured slides)');
+  if (isStudentBundle || largerAddOnSet.has('larger_ppt')) {
+    includedDeliverables.push('Well-designed, professional presentation slides (8-10 structured slides)');
   }
-  if (largerAddOnSet.has('larger_report')) {
-    includedDeliverables.push('Academic project documentation (IEEE / college format layout)');
+  if (isStudentBundle || largerAddOnSet.has('larger_report')) {
+    includedDeliverables.push('Formatted academic project report (IEEE / college format layout)');
   }
   if (largerAddOnSet.has('larger_db')) {
     includedDeliverables.push('Database schema, models & CRUD integration');
@@ -618,7 +700,7 @@ export function calculateEstimate(config: ProjectConfig): EstimateResult {
     'No guaranteed academic grades or plagiarism clearance guarantees',
     'Major post-delivery scope changes outside the agreed requirements',
     'Purchased third-party API credits (OpenAI/AWS keys must be provided by user)',
-    'Micro-add-ons (₹10–₹30) are limited strictly to minor adjustments on existing/working code',
+    'Micro-add-ons (₹10-₹30) are limited strictly to minor adjustments on existing/working code',
   ];
 
   const isSubjectToScopeReview = scopeReviewReasons.length > 0 || config.complexity === 'advanced';

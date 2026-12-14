@@ -187,3 +187,94 @@ test('POST /api/estimate-doc analyzes syllabus notes and returns structured plan
   assert.ok(data.plan.microAddOns.length > 0);
   assert.ok(data.modelUsed);
 });
+
+test('createApp({ serveFrontend: true }) omits X-Frame-Options DENY, serves /api info, and delegates / to frontend middleware', async () => {
+  const fullStackApp = createApp({ serveFrontend: true });
+  fullStackApp.get('/', (_req, res) => {
+    res.status(200).type('html').send('<!doctype html><html><body>BUILD WITH HARI</body></html>');
+  });
+
+  const fsServer = await new Promise<http.Server>((resolve) => {
+    const s = fullStackApp.listen(0, '127.0.0.1', () => resolve(s));
+  });
+
+  try {
+    const { port } = fsServer.address() as { port: number };
+    const fsUrl = `http://127.0.0.1:${port}`;
+
+    // Root route should reach the frontend handler, not API JSON, and allow iframe embedding
+    const homeRes = await fetch(`${fsUrl}/`);
+    assert.equal(homeRes.status, 200);
+    assert.equal(homeRes.headers.get('x-frame-options'), null);
+    const homeHtml = await homeRes.text();
+    assert.ok(homeHtml.includes('BUILD WITH HARI'));
+
+    // /api descriptor still works
+    const apiRes = await fetch(`${fsUrl}/api`);
+    assert.equal(apiRes.status, 200);
+    const apiData = await apiRes.json();
+    assert.equal(apiData.service, 'build-by-hari-api');
+    assert.equal(apiData.frontendOrigin, 'same-origin');
+
+    // Unknown /api/* routes still return JSON 404
+    const notFoundRes = await fetch(`${fsUrl}/api/does-not-exist`);
+    assert.equal(notFoundRes.status, 404);
+    const notFoundData = await notFoundRes.json();
+    assert.equal(notFoundData.error, 'Not Found');
+  } finally {
+    await new Promise<void>((resolve) => fsServer.close(() => resolve()));
+  }
+});
+
+test('POST /api/estimate-doc performs server-side in-memory text extraction and recommends ₹999 Student Bundle', async () => {
+  const syllabusContent =
+    'College Mini Project: Student Attendance Web Portal using React. Looking for the ₹999 First 25 Students Bundle with complete project, PPT, report and documentation. <script>alert(1)</script>';
+  const base64File = Buffer.from(syllabusContent, 'utf-8').toString('base64');
+
+  const res = await fetch(`${baseUrl}/api/estimate-doc`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fileData: base64File,
+      fileName: 'attendance_portal_syllabus.txt',
+      mimeType: 'text/plain',
+    }),
+  });
+
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.success, true);
+  assert.equal(data.ocrMethod, 'utf8-text-decode');
+  assert.ok(data.extractedChars > 50);
+  assert.equal(data.plan.projectType, 'student_bundle_999');
+  assert.equal(data.authoritativeEstimate.basePrice, 999);
+});
+
+test('POST /api/enquiries calculates authoritative flat ₹999 for student_bundle_999 config', async () => {
+  const res = await fetch(`${baseUrl}/api/enquiries`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      fullName: 'Meera Nair',
+      contactMethod: 'meera.nair@example.com',
+      projectTitle: 'Student Library Management Web Portal',
+      detailedRequirements:
+        'Need the ₹999 First 25 Students Complete Project Bundle with web app, PPT presentation, formatted report, and documentation.',
+      academicContext: 'BCA Mini Project',
+      deadline: '2026-12-28',
+      attachedConfig: {
+        projectType: 'student_bundle_999',
+        complexity: 'basic',
+        selectedScopeFeatures: ['bundle_web'],
+        microAddOns: {},
+        selectedLargerAddOns: ['larger_ppt', 'larger_report'],
+        deliverySpeed: 'standard',
+      },
+    }),
+  });
+
+  assert.equal(res.status, 201);
+  const data = await res.json();
+  assert.equal(data.success, true);
+  assert.equal(data.savedEstimate.totalINR, 999);
+});

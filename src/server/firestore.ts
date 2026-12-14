@@ -161,11 +161,16 @@ export async function persistEnquiry(
   const db = getFirestore();
   if (db) {
     try {
-      await db.collection('enquiries').doc(id).set({
+      const writePromise = db.collection('enquiries').doc(id).set({
         ...record,
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       });
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        const timer = setTimeout(() => reject(new Error('Firestore write timeout')), 3000);
+        timer.unref?.();
+      });
+      await Promise.race([writePromise, timeoutPromise]);
       logger.info('Enquiry written to Firestore', {
         traceId,
         referenceId,

@@ -61,3 +61,28 @@ test('Meta description satisfies length standards (between 120 and 160 character
     `Description length ${descLength} should be between 120 and 165`
   );
 });
+
+test('OpenGraph metadata matches exact Student Project Offer title, description, and 4:3 dimensions', () => {
+  assert.equal(SEO_DATA.ogTitle, 'Build With Hari : Student Project Offer');
+  assert.equal(
+    SEO_DATA.ogDescription,
+    'First 25 students get a complete project, PPT, report and documentation for just ₹999.'
+  );
+  assert.equal(SEO_DATA.ogImageWidth, 1448);
+  assert.equal(SEO_DATA.ogImageHeight, 1086);
+  assert.equal(SEO_DATA.ogImageWidth / SEO_DATA.ogImageHeight, 4 / 3);
+  assert.ok(SEO_DATA.ogImagePath.endsWith('.png'));
+
+  const graphObj = generateSchemaGraph('https://build-with-hari.vercel.app');
+  const nodes = graphObj['@graph'] as Array<Record<string, unknown>>;
+  const types = nodes.map((n) => (Array.isArray(n['@type']) ? n['@type'].join(',') : String(n['@type'] ?? '')));
+
+  assert.ok(types.some((t) => t.includes('Product')));
+  assert.ok(types.some((t) => t.includes('WebApplication')));
+  assert.ok(types.some((t) => t.includes('HowTo')));
+  assert.ok(types.some((t) => t.includes('BreadcrumbList')));
+
+  const productNode = nodes.find((n) => n['@type'] === 'Product') as Record<string, any>;
+  assert.equal(productNode?.offers?.price, '999');
+  assert.equal(productNode?.offers?.priceCurrency, 'INR');
+});

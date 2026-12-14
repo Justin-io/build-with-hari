@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, FileText, ArrowUpRight } from 'lucide-react';
+import { Sparkles, ArrowUpRight } from 'lucide-react';
 
 interface AiEstimatorFabProps {
   onClick: () => void;
@@ -7,31 +7,24 @@ interface AiEstimatorFabProps {
 
 export const AiEstimatorFab: React.FC<AiEstimatorFabProps> = ({ onClick }) => {
   return (
-    <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2 group">
-      {/* Floating Pill Button */}
+    <div className="hidden md:flex fixed bottom-6 right-6 z-40 items-center gap-2 group">
       <button
         type="button"
         onClick={onClick}
-        aria-label="Upload document to estimate budget with Gemini AI"
-        className="relative flex items-center gap-2.5 px-4 sm:px-5 py-3 sm:py-3.5 rounded-full bg-[#171717] text-white shadow-[0_8px_30px_rgba(0,0,0,0.25)] border border-white/15 hover:border-[#4778F5]/60 hover:bg-[#1E1E22] active:scale-95 transition-all duration-300"
+        aria-label="Open AI Syllabus Estimator powered by Server-side OCR and Groq Fast AI"
+        className="relative flex items-center gap-2.5 px-4 py-3 rounded-full bg-[#171717] text-white shadow-[0_8px_24px_rgba(0,0,0,0.18)] border border-white/15 hover:border-[#4778F5]/70 hover:bg-[#1E1E22] active:scale-95 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4778F5]"
       >
-        {/* Glowing aura badge on pulse */}
-        <span className="absolute -top-1 -right-1 flex h-3 w-3">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#4778F5] opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-3 w-3 bg-[#4778F5]"></span>
-        </span>
-
-        <div className="w-6 h-6 rounded-full bg-[#4778F5] text-white flex items-center justify-center shrink-0 shadow-sm">
+        <div className="w-6 h-6 rounded-full bg-[#4778F5] text-white flex items-center justify-center shrink-0">
           <Sparkles className="w-3.5 h-3.5" />
         </div>
 
         <div className="flex flex-col text-left">
-          <span className="text-xs font-bold tracking-tight text-white flex items-center gap-1">
-            <span>AI Syllabus Estimator</span>
+          <span className="text-xs font-bold tracking-tight text-white flex items-center gap-1 whitespace-nowrap">
+            <span>AI Syllabus Quote</span>
             <ArrowUpRight className="w-3 h-3 text-[#4778F5] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
           </span>
-          <span className="hidden sm:inline text-[10px] text-[#A1A1AA]">
-            PDF / DOCX to Instant Cart
+          <span className="text-[10px] text-[#A1A1AA] whitespace-nowrap">
+            Groq Fast AI · Server OCR
           </span>
         </div>
       </button>

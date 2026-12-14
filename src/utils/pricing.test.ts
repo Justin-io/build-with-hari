@@ -157,3 +157,22 @@ test('formatINR formats currency properly in Indian numbering', () => {
   assert.match(formatINR(10), /₹\s?10/);
   assert.match(formatINR(1299), /₹\s?1,299/);
 });
+
+test('₹999 First 25 Students Bundle stays flat ₹999 and waives redundant PPT/Report/Complexity fees', () => {
+  const result = calculateEstimate({
+    projectType: 'student_bundle_999',
+    complexity: 'advanced', // fixed ₹999 bundle waives complexity fee
+    selectedScopeFeatures: ['bundle_web'],
+    microAddOns: { micro_flowchart: 1 }, // 1st diagram waived because PPT is included
+    selectedLargerAddOns: ['larger_ppt', 'larger_report'], // already included in bundle
+    deliverySpeed: 'standard',
+  });
+
+  assert.equal(result.basePrice, 999);
+  assert.equal(result.complexityPrice, 0);
+  assert.equal(result.largerAddOnsPrice, 0);
+  assert.equal(result.microAddOnsPrice, 0);
+  assert.equal(result.totalINR, 999);
+  assert.ok(result.includedDeliverables.some((d) => d.includes('presentation slides')));
+  assert.ok(result.includedDeliverables.some((d) => d.includes('report')));
+});

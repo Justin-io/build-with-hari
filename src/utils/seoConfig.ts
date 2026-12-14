@@ -11,6 +11,17 @@ export interface SeoConfig {
   tagline: string;
   description: string;
   metaTitle: string;
+  ogTitle: string;
+  ogDescription: string;
+  ogImagePath: string;
+  ogImageWidth: number;
+  ogImageHeight: number;
+  studentOffer: {
+    priceINR: number;
+    slotsLimit: number;
+    headline: string;
+    deliverables: string[];
+  };
   email: string;
   location: {
     region: string;
@@ -39,15 +50,32 @@ export const SEO_DATA: SeoConfig = {
   alternateBrandNames: [
     'BuildWithHari',
     'Build By Hari',
-    'Build With Hari Projects',
+    'Build With Hari : Student Project Offer',
     'BuildWithHari Studio',
   ],
   founderName: 'Hari Nandan K.',
   founderRole: 'Independent Software Engineer & Founder',
   tagline: 'Your idea. Built properly.',
   description:
-    'BUILD WITH HARI develops custom software, Python automation, data science, and AI projects for students & researchers. Direct 1-on-1 work with Hari Nandan K.',
-  metaTitle: 'BUILD WITH HARI — Custom Software, Python & Student Project Development',
+    'First 25 students get a complete project, PPT, report and documentation for ₹999, or configure custom Python, web, data science & AI builds with Hari Nandan K.',
+  metaTitle: 'Build With Hari : Student Project Offer | ₹999 Complete Bundle & Custom Software',
+  ogTitle: 'Build With Hari : Student Project Offer',
+  ogDescription:
+    'First 25 students get a complete project, PPT, report and documentation for just ₹999.',
+  ogImagePath: '/assets/aistudio/file_00000000767482118d1987ce2face695_bf40fb63.png',
+  ogImageWidth: 1448,
+  ogImageHeight: 1086,
+  studentOffer: {
+    priceINR: 999,
+    slotsLimit: 25,
+    headline: 'First 25 Students: Complete Project Bundle for ₹999',
+    deliverables: [
+      'Complete Working Project',
+      '8-10 Slide Project Presentation (PPT)',
+      'Formatted Academic Project Report',
+      'Full Technical Documentation & Setup Guide',
+    ],
+  },
   email: 'harinandhan972@gmail.com',
   location: {
     region: 'Kerala',
@@ -66,30 +94,30 @@ export const SEO_DATA: SeoConfig = {
       fullName: 'Justin-io/V.O.I.D.E',
       url: 'https://github.com/Justin-io/V.O.I.D.E',
       description:
-        'Voice Operated Intelligent Digital Entity — Autonomous desktop voice interface and OS automation pipeline.',
-      category: 'System Software & Automation',
-      technologies: ['Python', 'SpeechRecognition', 'Pyttsx3', 'OS Automation'],
+        'Autonomous Industrial Intelligence System for telemetry anomaly detection, equipment health monitoring, and Mahalanobis contextual analysis. Best AI/ML Solution at YUKTHI 2026.',
+      category: 'Industrial AI & Machine Learning',
+      technologies: ['Python', 'Multivariate Statistics', 'Mahalanobis Analysis', 'Flutter'],
     },
     {
       name: 'Autonomous AI Data Scientist',
       fullName: 'Justin-io/autonomous-ai-data-scientist',
       url: 'https://github.com/Justin-io/autonomous-ai-data-scientist',
       description:
-        'Automated tabular data science workbench with EDA, statistical testing, and multi-model benchmarking.',
+        'Data science automation prototype with 21 orchestration states, 10+ analytical modules, 46 automated tests, SQL validation, hypothesis testing, and causal analysis.',
       category: 'Data Science & Machine Learning',
-      technologies: ['Python', 'Pandas', 'Scikit-Learn', 'XGBoost', 'EDA'],
+      technologies: ['Python', 'SQL Validation', 'Hypothesis Testing', 'Causal Analysis'],
     },
     {
-      name: 'RAG Evaluation Platform',
+      name: 'Six-Architecture RAG Evaluation Platform',
       fullName: 'Justin-io/rag-eval-platform',
       url: 'https://github.com/Justin-io/rag-eval-platform',
       description:
-        'Diagnostic benchmarking platform evaluating chunking strategies, vector embeddings, and RAG triad metrics.',
+        'Comparative retrieval and answer-quality evaluation across Naive, Hybrid, Reranked, Query-Rewrite, GraphRAG, and Agentic RAG with grounding, latency, cost, and security analysis.',
       category: 'Artificial Intelligence & LLMs',
-      technologies: ['Vector Embeddings', 'RAG Triad', 'Cosine Similarity', 'FastAPI'],
+      technologies: ['Naive RAG', 'Hybrid RAG', 'GraphRAG', 'Agentic RAG'],
     },
   ],
-  baseUrl: 'https://ais-pre-udd7rt6ofdpfjny3x5oeis-330599699264.asia-east1.run.app',
+  baseUrl: 'https://build-with-hari.vercel.app',
 };
 
 /**
@@ -104,12 +132,15 @@ export function getCanonicalUrl(path = ''): string {
 }
 
 /**
- * Generates the unified Schema.org JSON-LD graph uniting Brand, Founder, Services, and FAQs
+ * Generates the unified Schema.org JSON-LD graph uniting Brand, Founder, ₹999 Student Offer,
+ * Interactive Pricing WebApplication, Services, HowTo, Breadcrumbs, and FAQs.
  */
 export function generateSchemaGraph(baseUrl = SEO_DATA.baseUrl): Record<string, unknown> {
   const orgId = `${baseUrl}/#organization`;
   const personId = `${baseUrl}/#hari`;
   const websiteId = `${baseUrl}/#website`;
+  const offerId = `${baseUrl}/#offer-student-bundle-999`;
+  const ogImageUrl = `${baseUrl}${SEO_DATA.ogImagePath}`;
 
   return {
     '@context': 'https://schema.org',
@@ -122,7 +153,7 @@ export function generateSchemaGraph(baseUrl = SEO_DATA.baseUrl): Record<string, 
         alternateName: SEO_DATA.alternateBrandNames,
         description: SEO_DATA.description,
         publisher: { '@id': orgId },
-        inLanguage: 'en-US',
+        inLanguage: 'en-IN',
       },
       {
         '@type': ['ProfessionalService', 'Organization'],
@@ -131,11 +162,16 @@ export function generateSchemaGraph(baseUrl = SEO_DATA.baseUrl): Record<string, 
         alternateName: SEO_DATA.alternateBrandNames,
         url: baseUrl,
         logo: `${baseUrl}/favicon.svg`,
-        image: `${baseUrl}/og-image.svg`,
+        image: {
+          '@type': 'ImageObject',
+          url: ogImageUrl,
+          width: SEO_DATA.ogImageWidth,
+          height: SEO_DATA.ogImageHeight,
+        },
         description: SEO_DATA.description,
         founder: { '@id': personId },
         email: SEO_DATA.email,
-        priceRange: '₹599 - ₹4,999+',
+        priceRange: '₹10 - ₹4,999+',
         address: {
           '@type': 'PostalAddress',
           addressRegion: SEO_DATA.location.region,
@@ -147,14 +183,25 @@ export function generateSchemaGraph(baseUrl = SEO_DATA.baseUrl): Record<string, 
           name: area,
         })),
         knowsAbout: [
+          'Student Engineering Projects',
           'Full-Stack Web Development',
           'Python Automation',
           'Exploratory Data Analysis',
           'Machine Learning Systems',
           'Retrieval-Augmented Generation',
-          'Student Engineering Projects',
           'Academic Code Architecture',
         ],
+        hasOfferCatalog: {
+          '@type': 'OfferCatalog',
+          name: 'BUILD WITH HARI Student Bundle & Custom Variable-Rate Catalog',
+          itemListElement: [
+            { '@id': offerId },
+            { '@id': `${baseUrl}/#service-web` },
+            { '@id': `${baseUrl}/#service-python` },
+            { '@id': `${baseUrl}/#service-datascience` },
+            { '@id': `${baseUrl}/#service-ai` },
+          ],
+        },
         sameAs: [
           SEO_DATA.profiles.portfolio,
           SEO_DATA.profiles.github,
@@ -180,6 +227,43 @@ export function generateSchemaGraph(baseUrl = SEO_DATA.baseUrl): Record<string, 
           'Data Science',
           'Machine Learning & AI',
         ],
+      },
+      {
+        '@type': 'Product',
+        '@id': offerId,
+        name: `${SEO_DATA.ogTitle}: Complete Project Bundle (First ${SEO_DATA.studentOffer.slotsLimit} Students)`,
+        description: SEO_DATA.ogDescription,
+        image: ogImageUrl,
+        brand: { '@id': orgId },
+        category: 'Student Software Development Bundle',
+        offers: {
+          '@type': 'Offer',
+          url: `${baseUrl}/#student-offer`,
+          price: String(SEO_DATA.studentOffer.priceINR),
+          priceCurrency: 'INR',
+          availability: 'https://schema.org/LimitedAvailability',
+          eligibleQuantity: {
+            '@type': 'QuantitativeValue',
+            value: SEO_DATA.studentOffer.slotsLimit,
+            unitText: 'students',
+          },
+          seller: { '@id': orgId },
+          description: SEO_DATA.ogDescription,
+        },
+      },
+      {
+        '@type': 'WebApplication',
+        '@id': `${baseUrl}/#app-estimator`,
+        name: 'BUILD WITH HARI Variable-Rate Calculator & Groq OCR Syllabus Estimator',
+        url: `${baseUrl}/#custom-pricing`,
+        applicationCategory: 'DeveloperApplication',
+        operatingSystem: 'Any',
+        provider: { '@id': orgId },
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'INR',
+        },
       },
       {
         '@type': 'Service',
@@ -242,15 +326,64 @@ export function generateSchemaGraph(baseUrl = SEO_DATA.baseUrl): Record<string, 
         },
       },
       {
+        '@type': 'HowTo',
+        '@id': `${baseUrl}/#how-it-works`,
+        name: 'How to Build Your Student Project with BUILD WITH HARI',
+        step: [
+          {
+            '@type': 'HowToStep',
+            position: 1,
+            name: 'Select ₹999 Student Bundle or Custom Variable Build',
+            text: 'Claim a ₹999 First 25 Students bundle slot, configure custom variable rates, or upload your syllabus for server-side OCR + Groq AI scoping.',
+          },
+          {
+            '@type': 'HowToStep',
+            position: 2,
+            name: 'Direct 1-on-1 Scope Confirmation',
+            text: 'Hari Nandan K. reviews your college rubric and confirms deliverables and timeline.',
+          },
+          {
+            '@type': 'HowToStep',
+            position: 3,
+            name: 'Build, Verify & Refine',
+            text: 'Clean modular engineering with screen-recorded walkthroughs and revision checks.',
+          },
+          {
+            '@type': 'HowToStep',
+            position: 4,
+            name: 'Complete Delivery & Viva Readiness',
+            text: 'Receive complete source code, PPT slides, formatted report, documentation, and local setup instructions.',
+          },
+        ],
+      },
+      {
+        '@type': 'BreadcrumbList',
+        '@id': `${baseUrl}/#breadcrumbs`,
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${baseUrl}/` },
+          { '@type': 'ListItem', position: 2, name: '₹999 Student Offer', item: `${baseUrl}/#student-offer` },
+          { '@type': 'ListItem', position: 3, name: 'Custom Pricing', item: `${baseUrl}/#custom-pricing` },
+          { '@type': 'ListItem', position: 4, name: 'Selected Work', item: `${baseUrl}/#work` },
+        ],
+      },
+      {
         '@type': 'FAQPage',
         '@id': `${baseUrl}/#faq`,
         mainEntity: [
           {
             '@type': 'Question',
-            name: 'What is included in the project price at BUILD WITH HARI?',
+            name: 'What is included in the ₹999 First 25 Students Project Offer?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'Every package includes the complete commented source code, requirements/dependency files, a comprehensive README with local setup instructions, demonstration screen recordings of the functioning application, and a standard revision window. Optional deliverables like PPT slides, viva preparation sheets, and report formatting are clearly itemized.',
+              text: 'The first 25 students get a complete working software project, an 8-10 slide PPT presentation, a formatted academic project report, and full technical documentation with setup steps for a flat ₹999.',
+            },
+          },
+          {
+            '@type': 'Question',
+            name: 'When should I choose the Custom Project Build with Variable Rates?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: 'Choose the Custom Project Build when your syllabus needs advanced multi-service architecture, deep learning or RAG systems, multi-page web portals with auth/database schemas, express turnaround, or individual micro add-ons starting from ₹10.',
             },
           },
           {
@@ -267,14 +400,6 @@ export function generateSchemaGraph(baseUrl = SEO_DATA.baseUrl): Record<string, 
             acceptedAnswer: {
               '@type': 'Answer',
               text: 'Yes, 100%. You receive the complete repository with all code files, assets, and configurations. You are free to run, modify, fork, or present the code for your academic submission.',
-            },
-          },
-          {
-            '@type': 'Question',
-            name: 'Can Hari explain the architecture for my viva or project defense?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Yes. With the viva preparation add-on or briefing package, you receive a clear breakdown of key functions, architectural decisions, examiner questions, and algorithms used so you can defend your work with confidence.',
             },
           },
           {

@@ -20,7 +20,15 @@ export const SafeOptionalText = (max: number) =>
     .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined));
 
 export const ProjectConfigSchema = z.object({
-  projectType: z.enum(['web_app', 'python_script', 'data_science', 'ai_ml', 'custom_build', 'micro_tweak']),
+  projectType: z.enum([
+    'student_bundle_999',
+    'web_app',
+    'python_script',
+    'data_science',
+    'ai_ml',
+    'custom_build',
+    'micro_tweak',
+  ]),
   complexity: z.enum(['basic', 'intermediate', 'advanced']),
   webPagesCount: z.number().int().min(1).max(20).optional(),
   selectedScopeFeatures: z.array(z.string().max(50)).max(20).default([]),
@@ -81,7 +89,16 @@ export const AiPlanResponseSchema = z.object({
   projectTitle: z.string().min(1),
   summary: z.string().min(1),
   domain: z.string().optional(),
-  projectType: z.enum(['web_app', 'python_script', 'data_science', 'ai_ml', 'custom_build']),
+  recommendedPlanTier: z.enum(['student_bundle_999', 'custom_variable']).optional(),
+  pricingRationale: z.string().optional(),
+  projectType: z.enum([
+    'student_bundle_999',
+    'web_app',
+    'python_script',
+    'data_science',
+    'ai_ml',
+    'custom_build',
+  ]),
   complexity: z.enum(['basic', 'intermediate', 'advanced']),
   complexityReason: z.string().optional(),
   webPagesCount: z.number().int().min(1).max(20).optional(),

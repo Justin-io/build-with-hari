@@ -78,7 +78,7 @@ export const FerrofluidSphere: React.FC<FerrofluidSphereProps> = ({ className = 
 
     // Create Ferrofluid Sphere Geometry
     const baseRadius = width < 640 ? 1.3 : 1.75;
-    const segments = isSoftwareGl ? 48 : 64;
+    const segments = isSoftwareGl ? 24 : 64;
     const geometry = new THREE.SphereGeometry(baseRadius, segments, segments);
 
     // Cache original vertex positions and normals for mathematical deformation
@@ -196,10 +196,14 @@ export const FerrofluidSphere: React.FC<FerrofluidSphereProps> = ({ className = 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // Animation & Physics Loop
-    let animationFrameId: number;
-    let clock = new THREE.Clock();
+    let animationFrameId = 0;
+    let softwareTimerId: ReturnType<typeof setTimeout> | null = null;
+    let disposed = false;
+    const clock = new THREE.Clock();
 
     const render = () => {
+      if (disposed) return;
+
       const delta = Math.min(clock.getDelta(), 0.1);
       const elapsedTime = clock.getElapsedTime();
 
@@ -284,14 +288,24 @@ export const FerrofluidSphere: React.FC<FerrofluidSphereProps> = ({ className = 
       // Render scene
       renderer.render(scene, camera);
 
-      animationFrameId = requestAnimationFrame(render);
+      if (isSoftwareGl) {
+        softwareTimerId = setTimeout(() => {
+          animationFrameId = requestAnimationFrame(render);
+        }, 180);
+      } else {
+        animationFrameId = requestAnimationFrame(render);
+      }
     };
 
     render();
 
     // Cleanup on unmount
     return () => {
+      disposed = true;
       cancelAnimationFrame(animationFrameId);
+      if (softwareTimerId !== null) {
+        clearTimeout(softwareTimerId);
+      }
       window.removeEventListener('mousemove', handleWindowMouseMove);
       window.removeEventListener('touchmove', handleWindowTouchMove);
       window.removeEventListener('click', handleWindowClick);

@@ -44,6 +44,9 @@ export interface EstimateDocResponse {
   plan: any;
   analyzedFileName: string;
   modelUsed: string;
+  ocrMethod?: string;
+  extractedChars?: number;
+  authoritativeEstimate?: EstimateResult;
   fallbackNotice: string | null;
   traceId?: string;
 }

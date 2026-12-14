@@ -1,54 +1,67 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9
         http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">
-  <!-- Homepage -->
+  <!-- Homepage & ₹999 Student Project Offer -->
   <url>
-    <loc>https://ais-pre-udd7rt6ofdpfjny3x5oeis-330599699264.asia-east1.run.app/</loc>
-    <lastmod>2026-10-26</lastmod>
+    <loc>https://build-with-hari.vercel.app/</loc>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://build-with-hari.vercel.app/assets/aistudio/file_00000000767482118d1987ce2face695_bf40fb63.png</image:loc>
+      <image:title>Build With Hari : Student Project Offer | Complete Project Bundle for ₹999</image:title>
+      <image:caption>First 25 students get a complete project, PPT, report and documentation for just ₹999.</image:caption>
+    </image:image>
+  </url>
+  <!-- ₹999 First 25 Students Complete Bundle -->
+  <url>
+    <loc>https://build-with-hari.vercel.app/#student-offer</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <!-- Custom Variable-Rate Project Build Calculator -->
+  <url>
+    <loc>https://build-with-hari.vercel.app/#custom-pricing</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
   </url>
   <!-- Demonstrated Engineering & Portfolio Repositories -->
   <url>
-    <loc>https://ais-pre-udd7rt6ofdpfjny3x5oeis-330599699264.asia-east1.run.app/#work</loc>
-    <lastmod>2026-10-26</lastmod>
+    <loc>https://build-with-hari.vercel.app/#work</loc>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <!-- Service Capabilities & Technical Stacks -->
   <url>
-    <loc>https://ais-pre-udd7rt6ofdpfjny3x5oeis-330599699264.asia-east1.run.app/#services</loc>
-    <lastmod>2026-10-26</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <!-- Transparent Pricing & Micro-Add-On Estimator -->
-  <url>
-    <loc>https://ais-pre-udd7rt6ofdpfjny3x5oeis-330599699264.asia-east1.run.app/#pricing</loc>
-    <lastmod>2026-10-26</lastmod>
+    <loc>https://build-with-hari.vercel.app/#services</loc>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <!-- Engineering Process & Milestone Guarantees -->
   <url>
-    <loc>https://ais-pre-udd7rt6ofdpfjny3x5oeis-330599699264.asia-east1.run.app/#process</loc>
-    <lastmod>2026-10-26</lastmod>
+    <loc>https://build-with-hari.vercel.app/#process</loc>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <!-- Academic Integrity, Tutoring Standards & Defense Prep -->
   <url>
-    <loc>https://ais-pre-udd7rt6ofdpfjny3x5oeis-330599699264.asia-east1.run.app/#academic-integrity</loc>
-    <lastmod>2026-10-26</lastmod>
+    <loc>https://build-with-hari.vercel.app/#academic-integrity</loc>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <!-- About Founder Hari Nandan K. & Verified Profiles -->
   <url>
-    <loc>https://ais-pre-udd7rt6ofdpfjny3x5oeis-330599699264.asia-east1.run.app/#about</loc>
-    <lastmod>2026-10-26</lastmod>
+    <loc>https://build-with-hari.vercel.app/#about</loc>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>

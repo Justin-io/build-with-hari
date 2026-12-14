@@ -3,21 +3,17 @@ import {
   X,
   Upload,
   Sparkles,
-  FileText,
-  CheckCircle2,
   AlertCircle,
   Plus,
   Minus,
-  Trash2,
   Clock,
   ArrowRight,
-  ShieldCheck,
   MessageSquare,
   FileCheck,
-  Cpu,
-  Layers,
-  HelpCircle,
   Info,
+  ShieldCheck,
+  ScanText,
+  Zap,
 } from 'lucide-react';
 import {
   ProjectConfig,
@@ -32,15 +28,18 @@ import {
   calculateEstimate,
   formatINR,
 } from '../utils/pricing';
-import { estimateDocument, ApiError } from '../utils/apiClient';
+import { estimateDocument } from '../utils/apiClient';
+import { buildWhatsAppChatUrl, STUDIO_WHATSAPP_NUMBER } from '../utils/whatsapp';
 
 interface AiPlanResponse {
   projectTitle: string;
   summary: string;
-  domain: string;
+  domain?: string;
+  recommendedPlanTier?: 'student_bundle_999' | 'custom_variable';
+  pricingRationale?: string;
   projectType: ProjectTypeId;
   complexity: ComplexityLevel;
-  complexityReason: string;
+  complexityReason?: string;
   webPagesCount?: number;
   selectedScopeFeatures?: string[];
   microAddOns: Array<{
@@ -53,7 +52,7 @@ interface AiPlanResponse {
     rationale: string;
   }>;
   recommendedDeliverySpeed: DeliverySpeed;
-  timelineExplanation: string;
+  timelineExplanation?: string;
   keyFeaturesIdentified: string[];
   vivaFocusAreas?: string[];
 }
@@ -61,7 +60,36 @@ interface AiPlanResponse {
 interface AiDocumentEstimatorModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onApplyPlanToCart: (config: ProjectConfig, totalINR: number, projectTitle: string, summary: string) => void;
+  onApplyPlanToCart: (
+    config: ProjectConfig,
+    totalINR: number,
+    projectTitle: string,
+    summary: string
+  ) => void;
+}
+
+const VALID_EXTENSIONS = ['.pdf', '.docx', '.doc', '.txt', '.md', '.png', '.jpg', '.jpeg', '.webp'];
+
+function formatOcrMethodLabel(method?: string): string {
+  switch (method) {
+    case 'tesseract-ocr-js':
+      return 'Server JS OCR (Tesseract.js)';
+    case 'unpdf-text-extraction':
+      return 'Server JS PDF Extraction';
+    case 'mammoth-docx-extraction':
+      return 'Server DOCX Extraction';
+    case 'utf8-text-decode':
+      return 'Server Text Extraction';
+    default:
+      return 'Direct Requirement Notes';
+  }
+}
+
+function formatModelBadge(modelUsed: string): string {
+  if (modelUsed === 'studio-ocr-rule-engine') {
+    return 'Studio OCR Pricing Engine';
+  }
+  return `Groq · ${modelUsed}`;
 }
 
 export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> = ({
@@ -75,10 +103,12 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
   const [analysisStep, setAnalysisStep] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
 
-  // The AI plan returned from server
+  // Returned plan & pipeline metadata
   const [aiPlan, setAiPlan] = useState<AiPlanResponse | null>(null);
   const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
-  const [modelUsed, setModelUsed] = useState<string>('gemini-3.1-flash-lite');
+  const [modelUsed, setModelUsed] = useState<string>('openai/gpt-oss-20b');
+  const [ocrMethod, setOcrMethod] = useState<string>('manual-notes-only');
+  const [extractedChars, setExtractedChars] = useState<number>(0);
 
   // Interactive customization states
   const [customProjectType, setCustomProjectType] = useState<ProjectTypeId>('web_app');
@@ -93,48 +123,40 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
 
   if (!isOpen) return null;
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const validateAndSetFile = (file?: File) => {
     setError(null);
-    const file = e.target.files?.[0];
     if (!file) return;
 
     if (file.size > 10 * 1024 * 1024) {
-      setError('File size exceeds 10MB limit. Please upload a smaller document.');
+      setError('File size exceeds 10MB limit. Please upload a smaller document or image.');
       return;
     }
 
-    const validExtensions = ['.pdf', '.docx', '.doc', '.txt', '.md'];
-    const hasValidExt = validExtensions.some((ext) => file.name.toLowerCase().endsWith(ext));
+    const lowerName = file.name.toLowerCase();
+    const hasValidExt = VALID_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
     if (!hasValidExt) {
-      setError('Supported formats: PDF, DOCX, DOC, TXT, or Markdown.');
+      setError('Supported formats: PDF, DOCX, DOC, TXT, MD, PNG, JPG, or WEBP.');
       return;
     }
 
     setSelectedFile(file);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    validateAndSetFile(e.target.files?.[0]);
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    setError(null);
-    const file = e.dataTransfer.files?.[0];
-    if (!file) return;
-
-    if (file.size > 10 * 1024 * 1024) {
-      setError('File size exceeds 10MB limit. Please upload a smaller document.');
-      return;
-    }
-
-    setSelectedFile(file);
+    validateAndSetFile(e.dataTransfer.files?.[0]);
   };
 
-  // Convert file to base64
   const fileToBase64 = (file: File): Promise<string> => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.readAsDataURL(file);
       reader.onload = () => {
         const result = reader.result as string;
-        // Strip out the data url header prefix
         const base64 = result.split(',')[1];
         resolve(base64);
       };
@@ -144,7 +166,7 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
 
   const handleAnalyze = async () => {
     if (!selectedFile && !manualNotes.trim()) {
-      setError('Please upload a syllabus document (PDF/DOCX) or enter your project requirements notes.');
+      setError('Please upload a syllabus document/image (PDF, DOCX, PNG, JPG) or enter your project requirements.');
       return;
     }
 
@@ -152,36 +174,45 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
     setError(null);
 
     try {
-      setAnalysisStep('Reading document and extracting academic guidelines...');
       let fileData: string | undefined;
 
       if (selectedFile) {
+        setAnalysisStep('Extracting text via Server-Side JS OCR (in-memory only)...');
         fileData = await fileToBase64(selectedFile);
+      } else {
+        setAnalysisStep('Sending syllabus text to Groq fastest model...');
       }
-
-      setAnalysisStep('Connecting to Gemini 3.1 Flash Lite architect...');
 
       const result = await estimateDocument({
         fileData,
         fileName: selectedFile?.name,
-        mimeType: selectedFile?.type || (selectedFile?.name.endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream'),
+        mimeType: selectedFile?.type || undefined,
         manualNotes: manualNotes.trim() || undefined,
       });
 
-      setAnalysisStep('Evaluating syllabus modules & mapping micro-add-on pricing...');
+      setAnalysisStep('Computing authoritative INR pricing & modules...');
 
       const plan: AiPlanResponse = result.plan;
       setAiPlan(plan);
       setFallbackNotice(result.fallbackNotice || null);
-      setModelUsed(result.modelUsed || 'gemini-3.1-flash-lite');
+      setModelUsed(result.modelUsed || 'openai/gpt-oss-20b');
+      setOcrMethod(result.ocrMethod || 'manual-notes-only');
+      setExtractedChars(result.extractedChars || 0);
 
-      // Initialize interactive customization state from plan
-      const validProjectType = (['web_app', 'python_script', 'data_science', 'ai_ml', 'custom_build'] as ProjectTypeId[]).includes(plan.projectType)
-        ? plan.projectType
-        : 'web_app';
+      const allowedTypes: ProjectTypeId[] = [
+        'student_bundle_999',
+        'web_app',
+        'python_script',
+        'data_science',
+        'ai_ml',
+        'custom_build',
+      ];
+      const validProjectType = allowedTypes.includes(plan.projectType) ? plan.projectType : 'web_app';
       setCustomProjectType(validProjectType);
 
-      const validComplexity = (['basic', 'intermediate', 'advanced'] as ComplexityLevel[]).includes(plan.complexity)
+      const validComplexity = (['basic', 'intermediate', 'advanced'] as ComplexityLevel[]).includes(
+        plan.complexity
+      )
         ? plan.complexity
         : 'basic';
       setCustomComplexity(validComplexity);
@@ -206,7 +237,9 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
       });
       setCustomLargerAddOns(largerIds);
 
-      const validSpeed = (['standard', 'urgent', 'express'] as DeliverySpeed[]).includes(plan.recommendedDeliverySpeed)
+      const validSpeed = (['standard', 'urgent', 'express'] as DeliverySpeed[]).includes(
+        plan.recommendedDeliverySpeed
+      )
         ? plan.recommendedDeliverySpeed
         : 'standard';
       setCustomDeliverySpeed(validSpeed);
@@ -214,19 +247,17 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
       setCustomWebPagesCount(plan.webPagesCount || 1);
       setCustomItemRationales(rationales);
     } catch (err: any) {
-      console.error('Error analyzing document:', err);
-      setError(err.message || 'Analysis failed. Please try again or enter notes manually.');
+      setError(err.message || 'Analysis failed. Please try again or enter project notes manually.');
     } finally {
       setIsAnalyzing(false);
       setAnalysisStep('');
     }
   };
 
-  // Compute live customized estimate
   const currentConfig: ProjectConfig = {
     projectType: customProjectType,
     complexity: customComplexity,
-    webPagesCount: customWebPagesCount,
+    webPagesCount: customProjectType === 'web_app' ? customWebPagesCount : undefined,
     selectedScopeFeatures: aiPlan?.selectedScopeFeatures || [],
     microAddOns: customMicroAddOns,
     selectedLargerAddOns: customLargerAddOns,
@@ -234,6 +265,7 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
   };
 
   const currentEstimate = calculateEstimate(currentConfig);
+  const isBundleActive = customProjectType === 'student_bundle_999';
 
   const handleUpdateMicroQty = (id: string, delta: number) => {
     setCustomMicroAddOns((prev) => {
@@ -250,13 +282,9 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
   };
 
   const handleToggleLargerAddOn = (id: string) => {
-    setCustomLargerAddOns((prev) => {
-      if (prev.includes(id)) {
-        return prev.filter((item) => item !== id);
-      } else {
-        return [...prev, id];
-      }
-    });
+    setCustomLargerAddOns((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
   };
 
   const handleApplyToCheckout = () => {
@@ -270,49 +298,59 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
     onClose();
   };
 
-  // WhatsApp formatted inquiry link
   const generateWhatsAppUrl = () => {
-    const phone = '919000000000';
-    if (!aiPlan) return `https://wa.me/${phone}`;
+    if (!aiPlan) return `https://wa.me/${STUDIO_WHATSAPP_NUMBER}`;
 
     const activeMicroCount = Object.values(customMicroAddOns).reduce((a, b) => a + b, 0);
     const text =
-      `*BUILD WITH HARI — AI SYLLABUS ESTIMATE*\n` +
+      `*BUILD WITH HARI: GROQ OCR SYLLABUS ESTIMATE*\n` +
       `------------------------------------\n` +
-      `📄 *Document:* ${selectedFile?.name || 'Project Syllabus'}\n` +
-      `🎯 *Topic:* ${aiPlan.projectTitle}\n` +
-      `🏷️ *Domain:* ${aiPlan.domain}\n` +
-      `📦 *Package:* ${PROJECT_TYPES[customProjectType]?.name} (${COMPLEXITY_CONFIG[customComplexity]?.label})\n` +
-      `✨ *Micro Add-Ons (${activeMicroCount}):* ${Object.entries(customMicroAddOns).map(([id, q]) => `${q}x ${id}`).join(', ') || 'None'}\n` +
-      `📊 *Deliverables:* ${customLargerAddOns.join(', ') || 'None'}\n` +
-      `⚡ *Turnaround:* ${DELIVERY_OPTIONS[customDeliverySpeed]?.label}\n` +
-      `💰 *Estimated Cart Total:* ${formatINR(currentEstimate.totalINR)}\n` +
+      `Document: ${selectedFile?.name || 'Project Syllabus Notes'}\n` +
+      `Topic: ${aiPlan.projectTitle}\n` +
+      `Domain: ${aiPlan.domain || 'Software Project'}\n` +
+      `Package: ${PROJECT_TYPES[customProjectType]?.name} (${COMPLEXITY_CONFIG[customComplexity]?.label})\n` +
+      `Micro Add-Ons (${activeMicroCount}): ${
+        Object.entries(customMicroAddOns)
+          .map(([id, q]) => `${q}x ${id}`)
+          .join(', ') || 'None'
+      }\n` +
+      `Deliverables: ${customLargerAddOns.join(', ') || (isBundleActive ? 'PPT + Report + Docs Included' : 'None')}\n` +
+      `Turnaround: ${DELIVERY_OPTIONS[customDeliverySpeed]?.label}\n` +
+      `Estimated Total: ${formatINR(currentEstimate.totalINR)}\n` +
       `------------------------------------\n` +
-      `Hi Hari, I analyzed my syllabus with your AI estimator and would like to discuss confirming this build.`;
+      `Hi Hari, I ran my syllabus through the OCR + Groq estimator and would like to confirm this build.`;
 
-    return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+    return buildWhatsAppChatUrl(text);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ai-estimator-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200"
+    >
       <div className="relative w-full max-w-4xl bg-white rounded-3xl border border-[#E4E4E7] shadow-[0_24px_64px_rgba(0,0,0,0.18)] overflow-hidden my-8 max-h-[90vh] flex flex-col">
         {/* Modal Header */}
-        <div className="p-6 border-b border-[#E4E4E7] bg-gradient-to-r from-[#F5F5F7] via-white to-blue-50/40 flex items-center justify-between shrink-0">
+        <div className="p-6 border-b border-[#E4E4E7] bg-gradient-to-r from-[#F5F5F7] via-white to-blue-50/40 flex items-center justify-between shrink-0 gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#4778F5] text-white flex items-center justify-center shadow-sm">
-              <Sparkles className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-2xl bg-[#4778F5] text-white flex items-center justify-center shadow-sm shrink-0">
+              <Zap className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-bold text-[#171717] tracking-tight">
-                  AI Syllabus Scope & Budget Architect
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3
+                  id="ai-estimator-modal-title"
+                  className="text-base sm:text-lg font-bold text-[#171717] tracking-tight"
+                >
+                  AI Syllabus Scope &amp; Pricing Architect
                 </h3>
-                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100 text-[#4778F5] text-[10px] font-bold uppercase">
-                  Gemini 3.1 Flash Lite
+                <span className="text-[11px] font-semibold text-[#4778F5]">
+                  · Groq Fast AI + Server JS OCR
                 </span>
               </div>
-              <p className="text-xs text-[#6B6B73]">
-                Upload your project syllabus, IEEE abstract, or rubric for an instant tailored build plan and itemized cart.
+              <p className="text-xs text-[#52525B]">
+                Server-side JS OCR extracts text in memory and sends only text to Groq to configure ₹999 bundle or custom variable pricing.
               </p>
             </div>
           </div>
@@ -320,7 +358,8 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-white border border-[#E4E4E7] hover:bg-[#F5F5F7] text-[#8E8E93] hover:text-[#171717] flex items-center justify-center transition-colors shadow-sm"
+            aria-label="Close AI estimator modal"
+            className="w-9 h-9 rounded-full bg-white border border-[#E4E4E7] hover:bg-[#F5F5F7] text-[#52525B] hover:text-[#171717] flex items-center justify-center transition-colors shadow-sm shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -345,8 +384,7 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
               <div
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                className={`relative border-2 border-dashed rounded-3xl p-8 sm:p-12 text-center transition-all cursor-pointer ${
+                className={`relative border-2 border-dashed rounded-3xl p-8 sm:p-10 text-center transition-all ${
                   selectedFile
                     ? 'border-[#16A34A] bg-green-50/40'
                     : 'border-[#E4E4E7] hover:border-[#4778F5] bg-[#F5F5F7]/50 hover:bg-[#F5F5F7]'
@@ -355,7 +393,7 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".pdf,.docx,.doc,.txt,.md"
+                  accept=".pdf,.docx,.doc,.txt,.md,.png,.jpg,.jpeg,.webp"
                   onChange={handleFileChange}
                   className="hidden"
                 />
@@ -366,20 +404,15 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                       <FileCheck className="w-7 h-7" />
                     </div>
                     <div>
-                      <div className="text-sm font-bold text-[#171717]">
-                        {selectedFile.name}
-                      </div>
-                      <div className="text-xs text-[#8E8E93]">
-                        {(selectedFile.size / 1024).toFixed(1)} KB · Ready to analyze
+                      <div className="text-sm font-bold text-[#171717]">{selectedFile.name}</div>
+                      <div className="text-xs text-[#52525B]">
+                        {(selectedFile.size / 1024).toFixed(1)} KB · Ready for in-memory JS OCR
                       </div>
                     </div>
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedFile(null);
-                      }}
-                      className="text-xs text-[#EF4444] font-medium hover:underline inline-block"
+                      onClick={() => setSelectedFile(null)}
+                      className="text-xs text-[#EF4444] font-semibold hover:underline"
                     >
                       Remove and choose another file
                     </button>
@@ -391,15 +424,22 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                     </div>
                     <div>
                       <div className="text-sm font-bold text-[#171717]">
-                        Drag & drop your syllabus or <span className="text-[#4778F5] underline">browse file</span>
+                        Drop your syllabus file or screenshot, or{' '}
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="text-[#4778F5] underline hover:text-[#3360D4]"
+                        >
+                          browse file
+                        </button>
                       </div>
-                      <div className="text-xs text-[#8E8E93] mt-1">
-                        Accepts PDF, DOCX, DOC, TXT, or Markdown (Max 10MB)
+                      <div className="text-xs text-[#52525B] mt-1">
+                        Accepts PDF, DOCX, TXT, MD, or Images (PNG, JPG, WEBP) · Max 10MB
                       </div>
                     </div>
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-[11px] text-[#4778F5] font-medium">
-                      <Sparkles className="w-3 h-3" />
-                      <span>Gemini 3.1 Flash Lite extracts exact modules & micro-pricing</span>
+                    <div className="inline-flex items-center gap-1.5 text-[11px] text-[#4778F5] font-medium">
+                      <ScanText className="w-3.5 h-3.5" />
+                      <span>Tesseract.js OCR &amp; PDF text parser run in memory. Raw file is never sent to AI</span>
                     </div>
                   </div>
                 )}
@@ -407,31 +447,35 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
 
               {/* Optional Guidance / Problem Statement Textarea */}
               <div>
-                <label className="block text-xs font-semibold text-[#171717] mb-1.5">
-                  Additional Syllabus Notes or Teacher Constraints (Optional)
+                <label
+                  htmlFor="syllabus-manual-notes"
+                  className="block text-xs font-semibold text-[#171717] mb-1.5"
+                >
+                  Syllabus Requirements or Notes (Optional if file uploaded)
                 </label>
                 <textarea
+                  id="syllabus-manual-notes"
                   rows={3}
                   value={manualNotes}
                   onChange={(e) => setManualNotes(e.target.value)}
-                  placeholder="e.g. My professor specified PyTorch with 85%+ accuracy, must include a flowchart and 10 viva defense questions, deadline is next Tuesday."
+                  placeholder="e.g. Need a final year Python + React web portal with PPT, report, and documentation under the ₹999 student offer, OR a PyTorch CNN model with accuracy plots and 10 viva questions."
                   className="w-full px-4 py-2.5 rounded-2xl border border-[#E4E4E7] text-xs text-[#171717] bg-white transition-all focus-visible:outline-none focus-visible:border-[#4778F5]"
                 />
               </div>
 
-              {/* Value prop pill highlights */}
+              {/* Privacy & Pipeline Guarantees */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-3 rounded-2xl bg-[#F5F5F7] border border-[#E4E4E7] text-xs text-[#6B6B73]">
-                  <strong className="text-[#171717] block mb-0.5">Automated Plan</strong>
-                  Maps required features directly into ultra-low-cost micro-addons (₹10–₹30).
+                <div className="p-3.5 rounded-2xl bg-[#F5F5F7] border border-[#E4E4E7] text-xs text-[#52525B]">
+                  <strong className="text-[#171717] block mb-0.5">1. Server-Side JS OCR</strong>
+                  Reads PDFs, DOCX, and syllabus screenshots in memory using JS libraries with zero disk storage.
                 </div>
-                <div className="p-3 rounded-2xl bg-[#F5F5F7] border border-[#E4E4E7] text-xs text-[#6B6B73]">
-                  <strong className="text-[#171717] block mb-0.5">Zero Ambiguity</strong>
-                  Each line item includes an explanation of why the syllabus requires it.
+                <div className="p-3.5 rounded-2xl bg-[#F5F5F7] border border-[#E4E4E7] text-xs text-[#52525B]">
+                  <strong className="text-[#171717] block mb-0.5">2. Groq Fastest Model</strong>
+                  Only extracted text is sent to Groq (<span className="font-mono text-[11px]">gpt-oss-20b</span>) for instant JSON pricing.
                 </div>
-                <div className="p-3 rounded-2xl bg-[#F5F5F7] border border-[#E4E4E7] text-xs text-[#6B6B73]">
-                  <strong className="text-[#171717] block mb-0.5">100% Customizable</strong>
-                  Modify items, add viva questions, or adjust delivery speed before checkout.
+                <div className="p-3.5 rounded-2xl bg-[#F5F5F7] border border-[#E4E4E7] text-xs text-[#52525B]">
+                  <strong className="text-[#171717] block mb-0.5">3. Bundle or Custom Quote</strong>
+                  Matches you to the ₹999 First 25 Students Bundle or Custom Variable Rates with full editability.
                 </div>
               </div>
             </div>
@@ -442,17 +486,14 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
               <div className="p-5 rounded-3xl bg-gradient-to-br from-blue-50/80 to-[#F5F5F7] border border-blue-200/70 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2 mb-2 flex-wrap">
+                    <div className="flex items-center gap-2 mb-2 flex-wrap text-[11px] font-semibold">
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#4778F5] text-white text-[10px] font-bold uppercase tracking-wider">
-                        <Sparkles className="w-3 h-3" />
-                        <span>AI Scope Analysis Complete</span>
+                        <Zap className="w-3 h-3" />
+                        <span>{formatModelBadge(modelUsed)}</span>
                       </span>
-                      <span className="px-2 py-0.5 rounded-full bg-white border border-blue-200 text-[#4778F5] text-[10px] font-semibold">
-                        {modelUsed === 'gemini-3.8-flash'
-                          ? 'Gemini 3.8 Flash'
-                          : modelUsed === 'studio-syllabus-engine'
-                          ? 'Studio Syllabus Engine'
-                          : 'Gemini 3.1 Flash Lite'}
+                      <span className="text-[#3F3F46]">
+                        · {formatOcrMethodLabel(ocrMethod)}
+                        {extractedChars > 0 ? ` (${extractedChars.toLocaleString()} chars)` : ''}
                       </span>
                     </div>
 
@@ -460,22 +501,30 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                       {aiPlan.projectTitle}
                     </h4>
                     <span className="text-xs font-semibold text-[#4778F5]">
-                      Domain: {aiPlan.domain}
+                      Domain: {aiPlan.domain || PROJECT_TYPES[customProjectType]?.name}
                     </span>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => setAiPlan(null)}
-                    className="text-xs text-[#8E8E93] hover:text-[#171717] underline shrink-0"
+                    className="text-xs text-[#52525B] hover:text-[#171717] underline shrink-0"
                   >
-                    Upload another doc
+                    Analyze another doc
                   </button>
                 </div>
 
-                <p className="text-xs sm:text-sm text-[#4A4A4A] leading-relaxed">
-                  {aiPlan.summary}
-                </p>
+                <p className="text-xs sm:text-sm text-[#3F3F46] leading-relaxed">{aiPlan.summary}</p>
+
+                {aiPlan.pricingRationale && (
+                  <div className="p-3 rounded-xl bg-white border border-blue-200/80 text-xs text-[#171717] flex items-start gap-2">
+                    <ShieldCheck className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                    <div>
+                      <strong className="font-semibold">Pricing Match: </strong>
+                      <span className="text-[#52525B]">{aiPlan.pricingRationale}</span>
+                    </div>
+                  </div>
+                )}
 
                 {fallbackNotice && (
                   <div className="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200/90 text-[11px] text-amber-900 flex items-center gap-2">
@@ -484,7 +533,7 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                   </div>
                 )}
 
-                {/* Detected Features Chips */}
+                {/* Detected Features */}
                 {aiPlan.keyFeaturesIdentified && aiPlan.keyFeaturesIdentified.length > 0 && (
                   <div>
                     <span className="text-[11px] font-semibold text-[#171717] block mb-1.5">
@@ -509,7 +558,7 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                     <span className="text-[11px] font-semibold text-[#171717] block mb-1">
                       Expected Viva Voce Defense Topics:
                     </span>
-                    <div className="text-[11px] text-[#6B6B73] space-y-0.5">
+                    <div className="text-[11px] text-[#52525B] space-y-0.5">
                       {aiPlan.vivaFocusAreas.map((topic, idx) => (
                         <div key={idx}>• {topic}</div>
                       ))}
@@ -523,13 +572,13 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                 <div className="flex items-center justify-between pb-2 border-b border-[#E4E4E7]">
                   <div>
                     <h5 className="text-sm font-bold text-[#171717]">
-                      Customizable Project Cart & Micro-Edits
+                      Customizable Project Cart &amp; Pricing Tier
                     </h5>
-                    <p className="text-xs text-[#6B6B73]">
-                      Adjust the AI recommendations to match your specific requirements or budget.
+                    <p className="text-xs text-[#52525B]">
+                      Switch between the ₹999 Student Bundle or Custom Variable Rates before applying to checkout.
                     </p>
                   </div>
-                  <span className="text-xs font-semibold text-[#4778F5]">
+                  <span className="text-xs font-bold text-[#4778F5] tabular-nums">
                     Live Total: {formatINR(currentEstimate.totalINR)}
                   </span>
                 </div>
@@ -537,10 +586,14 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                 {/* Base Category & Complexity Tiers */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-[#F5F5F7] border border-[#E4E4E7]">
                   <div>
-                    <label className="block text-xs font-semibold text-[#171717] mb-1">
-                      Base Project Package
+                    <label
+                      htmlFor="ai-modal-package-select"
+                      className="block text-xs font-semibold text-[#171717] mb-1"
+                    >
+                      Pricing Structure / Base Package
                     </label>
                     <select
+                      id="ai-modal-package-select"
                       value={customProjectType}
                       onChange={(e) => setCustomProjectType(e.target.value as ProjectTypeId)}
                       className="w-full px-3 py-2 rounded-xl border border-[#E4E4E7] text-xs text-[#171717] bg-white"
@@ -554,13 +607,18 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#171717] mb-1">
-                      Complexity Tier
+                    <label
+                      htmlFor="ai-modal-complexity-select"
+                      className="block text-xs font-semibold text-[#171717] mb-1"
+                    >
+                      Complexity Tier {isBundleActive ? '(Fixed in ₹999 Bundle)' : ''}
                     </label>
                     <select
+                      id="ai-modal-complexity-select"
                       value={customComplexity}
+                      disabled={isBundleActive}
                       onChange={(e) => setCustomComplexity(e.target.value as ComplexityLevel)}
-                      className="w-full px-3 py-2 rounded-xl border border-[#E4E4E7] text-xs text-[#171717] bg-white"
+                      className="w-full px-3 py-2 rounded-xl border border-[#E4E4E7] text-xs text-[#171717] bg-white disabled:opacity-60"
                     >
                       {Object.entries(COMPLEXITY_CONFIG).map(([lvl, meta]) => (
                         <option key={lvl} value={lvl}>
@@ -569,22 +627,22 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                       ))}
                     </select>
                     {aiPlan.complexityReason && (
-                      <span className="text-[10px] text-[#6B6B73] mt-1 block">
+                      <span className="text-[10px] text-[#52525B] mt-1 block">
                         AI rationale: {aiPlan.complexityReason}
                       </span>
                     )}
                   </div>
                 </div>
 
-                {/* Micro Add-Ons List with Explanations and Quantities */}
+                {/* Micro Add-Ons List */}
                 <div>
                   <div className="flex items-center justify-between text-xs font-bold text-[#171717] mb-2">
                     <span className="flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-[#4778F5]" />
-                      <span>Recommended Micro Add-Ons (₹10–₹30)</span>
+                      <span>Micro Add-Ons (₹10-₹99)</span>
                     </span>
-                    <span className="text-[#8E8E93] font-normal text-[11px]">
-                      {Object.values(customMicroAddOns).reduce((a, b) => a + b, 0)} items selected
+                    <span className="text-[#71717A] font-normal text-[11px] tabular-nums">
+                      {Object.values(customMicroAddOns).reduce((a, b) => a + b, 0)} selected
                     </span>
                   </div>
 
@@ -599,33 +657,29 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                           className={`p-3 rounded-2xl border transition-all ${
                             qty > 0
                               ? 'bg-blue-50/40 border-[#4778F5]/40'
-                              : 'bg-white border-[#E4E4E7] opacity-75'
+                              : 'bg-white border-[#E4E4E7] opacity-80'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-3">
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-xs font-bold text-[#171717]">
-                                  {addon.name}
-                                </span>
-                                <span className="text-xs font-semibold text-[#4778F5]">
+                                <span className="text-xs font-bold text-[#171717]">{addon.name}</span>
+                                <span className="text-xs font-semibold text-[#4778F5] tabular-nums">
                                   {formatINR(addon.price)}
                                 </span>
                               </div>
-                              <div className="text-[11px] text-[#6B6B73]">
-                                {addon.scopeLimit}
-                              </div>
+                              <div className="text-[11px] text-[#52525B]">{addon.scopeLimit}</div>
                               {rationale && (
                                 <div className="text-[10px] text-blue-700 bg-blue-100/60 rounded px-1.5 py-0.5 inline-block mt-1">
-                                  💡 <strong>Why in plan:</strong> {rationale}
+                                  <strong>Why in plan:</strong> {rationale}
                                 </div>
                               )}
                             </div>
 
-                            {/* Qty Controls */}
                             <div className="flex items-center gap-2 shrink-0">
                               <button
                                 type="button"
+                                aria-label={`Decrease ${addon.name}`}
                                 onClick={() => handleUpdateMicroQty(addon.id, -1)}
                                 disabled={qty === 0}
                                 className="w-7 h-7 rounded-lg border border-[#E4E4E7] bg-white hover:bg-[#F5F5F7] flex items-center justify-center text-[#171717] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
@@ -637,6 +691,7 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                               </span>
                               <button
                                 type="button"
+                                aria-label={`Increase ${addon.name}`}
                                 onClick={() => handleUpdateMicroQty(addon.id, 1)}
                                 className="w-7 h-7 rounded-lg border border-[#E4E4E7] bg-white hover:bg-[#F5F5F7] flex items-center justify-center text-[#171717] transition-colors"
                               >
@@ -650,49 +705,62 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                   </div>
                 </div>
 
-                {/* Substantial Academic Deliverables (Larger Add-Ons) */}
+                {/* Substantial Academic Deliverables */}
                 <div>
                   <div className="flex items-center justify-between text-xs font-bold text-[#171717] mb-2">
                     <span className="flex items-center gap-1.5">
                       <FileCheck className="w-3.5 h-3.5 text-[#4778F5]" />
                       <span>Academic Project Deliverables</span>
                     </span>
+                    {isBundleActive && (
+                      <span className="text-[11px] text-[#16A34A] font-semibold">
+                        PPT &amp; Report already free inside ₹999 Bundle
+                      </span>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {LARGER_ADD_ON_OPTIONS.map((larger) => {
-                      const isChecked = customLargerAddOns.includes(larger.id);
+                      const includedByBundle =
+                        isBundleActive && (larger.id === 'larger_ppt' || larger.id === 'larger_report');
+                      const isChecked = includedByBundle || customLargerAddOns.includes(larger.id);
                       const rationale = customItemRationales[larger.id];
 
                       return (
-                        <div
+                        <button
                           key={larger.id}
+                          type="button"
+                          disabled={includedByBundle}
                           onClick={() => handleToggleLargerAddOn(larger.id)}
-                          className={`p-3 rounded-2xl border cursor-pointer transition-all ${
+                          className={`p-3 rounded-2xl border text-left transition-all ${
                             isChecked
                               ? 'bg-blue-50/40 border-[#4778F5]'
-                              : 'bg-white border-[#E4E4E7] opacity-80 hover:border-gray-400'
-                          }`}
+                              : 'bg-white border-[#E4E4E7] opacity-85 hover:border-gray-400'
+                          } disabled:cursor-default`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <div className="text-xs font-bold text-[#171717]">
-                                {larger.name}
-                              </div>
-                              <div className="text-[10px] text-[#6B6B73]">
-                                {larger.scopeLimit}
-                              </div>
-                              {rationale && (
+                              <div className="text-xs font-bold text-[#171717]">{larger.name}</div>
+                              <div className="text-[10px] text-[#52525B]">{larger.scopeLimit}</div>
+                              {rationale && !includedByBundle && (
                                 <div className="text-[10px] text-blue-700 mt-1 line-clamp-1">
-                                  💡 {rationale}
+                                  {rationale}
                                 </div>
                               )}
                             </div>
-                            <span className="text-xs font-bold text-[#4778F5] shrink-0 tabular-nums">
-                              {larger.isStartingFrom ? `from ${formatINR(larger.price)}` : formatINR(larger.price)}
+                            <span
+                              className={`text-xs font-bold shrink-0 tabular-nums ${
+                                includedByBundle ? 'text-[#16A34A]' : 'text-[#4778F5]'
+                              }`}
+                            >
+                              {includedByBundle
+                                ? 'Included ₹0'
+                                : larger.isStartingFrom
+                                ? `from ${formatINR(larger.price)}`
+                                : formatINR(larger.price)}
                             </span>
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -704,7 +772,7 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                     <Clock className="w-4 h-4 text-[#4778F5]" />
                     <div>
                       <span className="font-semibold text-[#171717]">Turnaround Speed:</span>
-                      <span className="text-[#6B6B73] block text-[11px]">
+                      <span className="text-[#52525B] block text-[11px]">
                         {aiPlan.timelineExplanation || DELIVERY_OPTIONS[customDeliverySpeed]?.timeline}
                       </span>
                     </div>
@@ -719,7 +787,7 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
                           customDeliverySpeed === spd
                             ? 'bg-[#171717] text-white'
-                            : 'bg-white border border-[#E4E4E7] text-[#6B6B73] hover:text-[#171717]'
+                            : 'bg-white border border-[#E4E4E7] text-[#52525B] hover:text-[#171717]'
                         }`}
                       >
                         {spd.toUpperCase()}
@@ -736,25 +804,25 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
         <div className="p-5 sm:p-6 border-t border-[#E4E4E7] bg-[#F5F5F7] flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0">
           {!aiPlan ? (
             <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="text-xs text-[#8E8E93] text-center sm:text-left">
-                Document parsed securely. Never shared with third parties or used for model training.
+              <div className="text-xs text-[#52525B] text-center sm:text-left">
+                Server-side JS OCR runs strictly in memory. Raw files are discarded immediately; only extracted text goes to Groq.
               </div>
 
               <button
                 type="button"
                 onClick={handleAnalyze}
                 disabled={isAnalyzing}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-full bg-[#171717] hover:bg-[#4778F5] text-white text-xs font-semibold transition-all shadow-md active:scale-98 disabled:opacity-50"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3.5 rounded-full bg-[#171717] hover:bg-[#4778F5] text-white text-xs font-semibold transition-all shadow-md disabled:opacity-50 whitespace-nowrap"
               >
                 {isAnalyzing ? (
                   <>
                     <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    <span>{analysisStep || 'Analyzing Document with Gemini...'}</span>
+                    <span>{analysisStep || 'Running Server OCR & Groq AI...'}</span>
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-4 h-4" />
-                    <span>Generate AI Plan & Cart</span>
+                    <Zap className="w-4 h-4" />
+                    <span>Run Server OCR &amp; Groq Pricing</span>
                   </>
                 )}
               </button>
@@ -762,7 +830,7 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
           ) : (
             <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-baseline gap-2">
-                <span className="text-xs text-[#6B6B73]">Customized Cart Total:</span>
+                <span className="text-xs text-[#52525B]">Customized Cart Total:</span>
                 <span className="text-xl sm:text-2xl font-black text-[#4778F5] tabular-nums">
                   {formatINR(currentEstimate.totalINR)}
                 </span>
@@ -773,7 +841,7 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                   href={generateWhatsAppUrl()}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-5 py-3 rounded-full bg-[#16A34A]/10 border border-[#16A34A]/20 text-[#16A34A] text-xs font-semibold hover:bg-[#16A34A]/20 transition-all"
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-5 py-3 rounded-full bg-[#16A34A]/10 border border-[#16A34A]/20 text-[#16A34A] text-xs font-semibold hover:bg-[#16A34A]/20 transition-all whitespace-nowrap"
                 >
                   <MessageSquare className="w-4 h-4" />
                   <span>WhatsApp Discuss</span>
@@ -782,9 +850,9 @@ export const AiDocumentEstimatorModal: React.FC<AiDocumentEstimatorModalProps> =
                 <button
                   type="button"
                   onClick={handleApplyToCheckout}
-                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full bg-[#171717] hover:bg-[#4778F5] text-white text-xs font-semibold transition-all shadow-md active:scale-98"
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-8 py-3 rounded-full bg-[#171717] hover:bg-[#4778F5] text-white text-xs font-semibold transition-all shadow-md whitespace-nowrap"
                 >
-                  <span>Apply to Cart & Checkout</span>
+                  <span>Apply to Cart &amp; Checkout</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>

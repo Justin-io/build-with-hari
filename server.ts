@@ -1,26 +1,42 @@
+import fs from 'fs';
+import path from 'path';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
-import { createApp } from './src/server/app';
+import { createApp, attachErrorHandler } from './src/server/app';
 import { config } from './src/server/config';
 import { logger } from './src/server/logger';
 
 async function startServer() {
-  const app = createApp();
+  const distDir = path.resolve(process.cwd(), 'dist');
+  const distIndex = path.join(distDir, 'index.html');
+  const isApiOnly = process.env.API_ONLY === 'true';
+  const hasFrontend = !isApiOnly && (config.nodeEnv !== 'production' || fs.existsSync(distIndex));
 
-  // In development, attach Vite middleware for local development convenience.
-  // In production (Cloud Run), the service is strictly a backend API; the frontend is hosted on Vercel.
-  if (config.nodeEnv !== 'production') {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
+  const app = createApp({ serveFrontend: hasFrontend });
+
+  if (hasFrontend) {
+    if (config.nodeEnv !== 'production') {
+      // Development: attach Vite middleware to serve the React SPA on port 3000
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } else {
+      // Production with built frontend: serve static assets and SPA fallback
+      app.use(express.static(distDir));
+      app.get('*', (_req, res) => {
+        res.sendFile(distIndex);
+      });
+    }
+    attachErrorHandler(app);
   }
 
   const server = app.listen(config.port, '0.0.0.0', () => {
-    logger.info(`[BUILD WITH HARI] Backend API service running at http://0.0.0.0:${config.port}`, {
+    logger.info(`[BUILD WITH HARI] ${hasFrontend ? 'Full-stack website' : 'Backend API service'} running at http://0.0.0.0:${config.port}`, {
       port: config.port,
       environment: config.nodeEnv,
+      serveFrontend: hasFrontend,
     });
   });
 

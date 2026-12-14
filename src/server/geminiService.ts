@@ -28,7 +28,7 @@ STUDIO PRICING RULES & CATALOG (ALL IN INR ₹):
 3. Micro Add-Ons (Strictly ₹10 to ₹99 for targeted additions):
    - "micro_chart": ₹10 (One simple chart added to existing project, e.g. bar/line/scatter).
    - "micro_graph": ₹10 (One additional basic graph with clear labels and axes).
-   - "micro_flowchart": ₹20 (Simple visual flowchart diagram up to 6–8 process nodes).
+   - "micro_flowchart": ₹20 (Simple visual flowchart diagram up to 6-8 process nodes).
    - "micro_color": ₹20 (Basic colour customization & theme styling pass).
    - "micro_ppt_adjust": ₹20 (Minor PPT formatting adjustment on existing slide deck).
    - "micro_diagram": ₹20 (Simple system architecture or block diagram).
@@ -38,7 +38,7 @@ STUDIO PRICING RULES & CATALOG (ALL IN INR ₹):
    - "micro_web_page": ₹99 (Simple additional website page, responsive).
 
 4. Substantial Academic Deliverables (Larger Add-Ons):
-   - "larger_ppt": ₹299 (PPT up to 8–10 slides with problem statement, architecture, methodology, results).
+   - "larger_ppt": ₹299 (PPT up to 8-10 slides with problem statement, architecture, methodology, results).
    - "larger_report": ₹199 (Report formatting within defined page limit, IEEE or standard university format).
    - "larger_db": ₹299 (Basic database integration, SQLite/PostgreSQL, CRUD models).
    - "larger_auth": ₹299 (Authentication/login, JWT or session management).
@@ -236,7 +236,7 @@ export function generateLocalSyllabusPlan(docText: string, fileName?: string, no
   ) {
     selectedLargerAddOns.push({
       id: 'larger_ppt',
-      rationale: 'Complete academic slide deck (8–10 slides) covering problem, design, and results',
+      rationale: 'Complete academic slide deck (8-10 slides) covering problem, design, and results',
     });
   }
   if (
@@ -289,7 +289,7 @@ export function generateLocalSyllabusPlan(docText: string, fileName?: string, no
           ],
     selectedLargerAddOns,
     recommendedDeliverySpeed: 'standard',
-    timelineExplanation: '5–7 business days standard development pace with 1-on-1 walkthrough.',
+    timelineExplanation: '5-7 business days standard development pace with 1-on-1 walkthrough.',
     keyFeaturesIdentified: [
       'Core architecture & module design',
       'Data / input processing pipeline',

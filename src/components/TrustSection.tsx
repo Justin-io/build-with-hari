@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
-import { ChevronDown, ShieldCheck, UserCheck, TerminalSquare, RefreshCw, FileCode, CheckCircle2 } from 'lucide-react';
+import { ChevronDown, ShieldCheck, UserCheck, TerminalSquare, RefreshCw, FileCode, CheckCircle2, ArrowRight } from 'lucide-react';
+import { AppRoute } from '../utils/router';
 
-export const TrustSection: React.FC = () => {
+interface TrustSectionProps {
+  onNavigate?: (route: AppRoute) => void;
+}
+
+export const TrustSection: React.FC<TrustSectionProps> = ({ onNavigate }) => {
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
   const trustPillars = [
@@ -39,36 +44,32 @@ export const TrustSection: React.FC = () => {
 
   const faqs = [
     {
+      q: 'How does the 100% Satisfaction Refund Guarantee work?',
+      a: 'Every project goes through a Live Working Demo Review before final source code and documents are transferred. If a locked core feature fails and cannot be resolved within 48 hours across two revision cycles, or if we miss a confirmed deadline without approval, you receive a 100% refund. To prevent bad-faith abuse, refunds cannot be claimed after final source code/files are handed over, for unagreed scope creep, topic changes by your college guide, or without completing the 2-cycle revision window.',
+    },
+    {
+      q: 'What makes BUILD WITH HARI different from AI-generated projects?',
+      a: 'AI-generated codebases often break during live demos, hide brittle dependencies, and fail technical questioning in viva. Hari personally engineers every project with clean architecture, resume-ready code quality, code-by-code & function-by-function documentation, a well-designed professional PPT, a dedicated Viva Defence Document, and a live 1-on-1 handover session.',
+    },
+    {
       q: 'What is included in the price?',
-      a: 'Every package includes the complete commented source code, requirements/dependency files, a comprehensive README with local setup instructions, demonstration screen recordings of the functioning application, and a standard revision window. Optional deliverables like PPT slides, viva preparation sheets, and report formatting are clearly itemized in the configurator.',
+      a: 'Every build includes clean, modular, resume-ready source code, code-by-code & function-by-function documentation, a dedicated Viva Defence Document, a 1-on-1 handover session, and local setup instructions. The ₹999 First 25 Students Bundle also includes a professionally designed 8-10 slide PPT and formatted academic report at no extra fee.',
     },
     {
-      q: 'Do I receive the full source code and rights?',
-      a: 'Yes, 100%. You receive the complete repository with all code files, assets, and configurations. You are free to run, modify, fork, or present the code for your academic submission.',
+      q: 'Can I showcase the finished project on my resume and GitHub?',
+      a: 'Yes, 100%. Projects are engineered with real-world folder structure, clean typing, and documented architecture, not throwaway student scripts, so you can confidently showcase the project on your resume and explain every function in placement interviews.',
     },
     {
-      q: 'Can I request a completely custom or uncommon project?',
-      a: 'Absolutely. Many final-year projects require custom combinations (e.g. Raspberry Pi IoT triggers + Flask server + React frontend, or a custom computer vision classifier). Submit your synopsis in the Custom Request form, and I will draft a dedicated architecture and timeline.',
-    },
-    {
-      q: 'Can you explain how the code works for my viva or presentation?',
-      a: 'Yes. If you add the "Viva Preparation Sheet" or request a walkthrough, you will receive a curated breakdown of key functions, architectural decisions, examiner questions, and algorithms used, helping you speak with genuine confidence.',
-    },
-    {
-      q: 'How is the project deadline confirmed?',
-      a: 'When you submit your requirements, I verify schedule availability against the requested deadline. Urgent (3–4 days) and Express (24–48 hours) turnarounds are locked in only after technical feasibility is confirmed, guaranteeing no unkept promises.',
+      q: 'How does the 1-on-1 handover session & Viva Defence Document work?',
+      a: 'Before submission, Hari conducts a 1-on-1 handover walkthrough covering local laptop setup, architecture flow, and key functions, paired with a Dedicated Viva Defence Document listing likely examiner questions and crisp technical answers tailored to your project.',
     },
     {
       q: 'What happens if my college guide asks for changes?',
-      a: 'Minor adjustments, parameter tweaks, and bug fixes within the originally agreed scope are handled promptly during the standard revision window. If your college guide substantially shifts the project topic or introduces major new services, we simply agree on a fair incremental quote for the extra scope.',
-    },
-    {
-      q: 'Do you provide local setup assistance on my laptop?',
-      a: 'Yes. In addition to thorough README instructions, deployment and setup assistance can be added so I can guide you through setting up Python virtual environments, Node dependencies, or database migrations on your machine.',
+      a: 'Minor adjustments, parameter tweaks, and bug fixes within the originally agreed scope are handled promptly during the revision window. If your guide introduces major new services outside the initial locked scope, we agree on a fair variable add-on rate.',
     },
     {
       q: 'How are payments handled?',
-      a: 'Typically, a 50% initial commitment is made after agreeing on the scope and timeline, with the remaining 50% due upon viewing a live working demonstration before final source code handover. Bank transfer and UPI are supported.',
+      a: 'Payments are milestone-based via UPI or bank transfer. Final source code and editable deliverables are transferred once you verify the working project during the live demonstration.',
     },
   ];
 
@@ -153,6 +154,19 @@ export const TrustSection: React.FC = () => {
               );
             })}
           </div>
+
+          {onNavigate && (
+            <div className="mt-8 text-center">
+              <button
+                type="button"
+                onClick={() => onNavigate('/refund-policy')}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4778F5] hover:underline"
+              >
+                <span>Read the complete 100% Refund Guarantee &amp; Anti-Abuse Terms</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </section>

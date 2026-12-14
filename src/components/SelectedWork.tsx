@@ -45,14 +45,14 @@ export const SelectedWork: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             {/* Left Narrative */}
             <div className="lg:col-span-5 space-y-4">
-              <div className="flex items-center gap-3 text-xs text-[#A1A1AA]">
-                <span className="text-[#4778F5] font-semibold">Flagship Project</span>
+              <div className="flex items-center gap-3 text-xs text-[#A1A1AA] flex-wrap">
+                <span className="text-[#4778F5] font-semibold">Best AI/ML Solution</span>
                 <span aria-hidden="true">·</span>
-                <span>System Software</span>
+                <span>YUKTHI 2026</span>
                 <span aria-hidden="true">·</span>
                 <span className="text-[#10B981] flex items-center gap-1 font-medium">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
-                  Open-Source Prototype
+                  Team HOPE-INT-CORE
                 </span>
               </div>
 
@@ -60,17 +60,17 @@ export const SelectedWork: React.FC = () => {
                 V.O.I.D.E.
               </h3>
               <p className="text-xs uppercase tracking-widest text-[#71717A] font-mono">
-                Voice Operated Intelligent Digital Entity
+                Autonomous Industrial Intelligence System
               </p>
 
               <p className="text-sm text-[#D4D4D8] leading-relaxed">
-                An autonomous desktop voice interface and OS automation pipeline. Integrates real-time
-                speech recognition, local TTS synthesis, and natural language command dispatch to orchestrate
-                operating system workflows, application launching, and web intelligence.
+                Industrial telemetry anomaly detection and equipment health monitoring system built with
+                multivariate statistical modelling, Mahalanobis-based contextual analysis, temporal anomaly
+                persistence, evidence-based AI reasoning, and a Flutter engineering dashboard.
               </p>
 
               <div className="flex flex-wrap gap-2 pt-2 pb-2">
-                {['Python', 'SpeechRecognition', 'Pyttsx3', 'OS Automation', 'Audio Signal I/O'].map((tech) => (
+                {['Telemetry Anomaly Detection', 'Mahalanobis Analysis', 'Evidence-Based AI', 'Flutter Dashboard', 'Python'].map((tech) => (
                   <span
                     key={tech}
                     className="text-xs px-2.5 py-1 rounded-md bg-[#101114] border border-[#2A2B33] text-[#D4D4D8] font-mono"
@@ -103,7 +103,7 @@ export const SelectedWork: React.FC = () => {
                     <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]/80" />
                     <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]/80" />
                   </div>
-                  <span className="text-[11px] text-[#A1A1AA] ml-1.5 truncate">voide_core_runtime.py</span>
+                  <span className="text-[11px] text-[#A1A1AA] ml-1.5 truncate">voide_telemetry_engine.py</span>
                 </div>
 
                 <div className="flex items-center gap-1 bg-[#191A1F] p-0.5 rounded-lg border border-[#2A2B33] shrink-0 self-start sm:self-auto">
@@ -114,7 +114,7 @@ export const SelectedWork: React.FC = () => {
                       activeVoideTab === 'terminal' ? 'bg-[#2A2B33] text-white shadow-xs' : 'text-[#71717A] hover:text-white'
                     }`}
                   >
-                    Console Log
+                    Telemetry Log
                   </button>
                   <button
                     type="button"
@@ -123,7 +123,7 @@ export const SelectedWork: React.FC = () => {
                       activeVoideTab === 'waveform' ? 'bg-[#2A2B33] text-white shadow-xs' : 'text-[#71717A] hover:text-white'
                     }`}
                   >
-                    Waveform
+                    Signal Drift
                   </button>
                 </div>
               </div>
@@ -132,44 +132,38 @@ export const SelectedWork: React.FC = () => {
                 <div className="space-y-2.5 text-[#D4D4D8] text-[11px] sm:text-xs leading-relaxed overflow-x-auto">
                   <div className="flex items-start gap-2 break-all sm:break-normal">
                     <span className="text-[#71717A] font-mono shrink-0">[09:02:14]</span>
-                    <span>Initializing speech engine: <code className="text-[#93C5FD]">pyttsx3.init(&apos;sapi5&apos;)</code></span>
+                    <span>Loading multivariate baseline: <code className="text-[#93C5FD]">MahalanobisContextModel()</code></span>
                   </div>
 
                   <div className="flex items-start gap-2 break-all sm:break-normal text-[#10B981]">
                     <span className="text-[#71717A] font-mono shrink-0">[09:02:15]</span>
-                    <span>Audio input hardware detected: Microphone (24-bit 48kHz)</span>
+                    <span>Industrial sensor stream connected: Vibration, Thermal, Pressure, RPM</span>
                   </div>
 
                   <div className="flex items-start gap-2 break-all sm:break-normal text-[#A1A1AA]">
                     <span className="text-[#71717A] font-mono shrink-0">[09:02:16]</span>
-                    <span>Calibrating energy threshold for ambient noise: 340 Hz</span>
+                    <span>Checking temporal anomaly persistence across sliding window (w=12)</span>
                   </div>
 
                   <div className="p-3 my-2 rounded-xl bg-[#191A1F] border border-[#2A2B33] text-[#60A5FA] break-words">
-                    <span className="text-[#A1A1AA]">$ User query:</span> &quot;Analyze project requirements and summarize data dependencies&quot;
+                    <span className="text-[#A1A1AA]">$ Evidence Reasoning:</span> Elevated bearing vibration correlated with thermal rise. Health score flagged for preventive inspection.
                   </div>
 
                   <div className="flex items-start gap-2 break-all sm:break-normal text-[#34D399]">
                     <span className="text-[#71717A] font-mono shrink-0">[09:02:17]</span>
-                    <span>Intent parsed: INTENT_ANALYZE_PIPELINE (confidence: 0.982)</span>
-                  </div>
-
-                  <div className="flex items-start gap-2 break-all sm:break-normal text-[#D4D4D8]">
-                    <span className="text-[#71717A] font-mono shrink-0">[09:02:18]</span>
-                    <span>Dispatching command handler -&gt; PipelineController.execute()</span>
+                    <span>Flutter engineering dashboard synced: Equipment Health Panel active</span>
                   </div>
 
                   <div className="text-[#71717A] flex items-center gap-2 pt-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-ping shrink-0" />
-                    <span>Listening on voice thread...</span>
+                    <span>Monitoring live equipment telemetry...</span>
                   </div>
                 </div>
               ) : (
                 <div className="py-4 sm:py-6 flex flex-col items-center justify-center space-y-4">
-                  <div className="text-[#A1A1AA] text-[11px] text-center">Real-time Audio Amplitude & Energy Threshold</div>
-                  {/* Responsive CSS/SVG Waveform visual */}
+                  <div className="text-[#A1A1AA] text-[11px] text-center">Multivariate Anomaly Persistence &amp; Mahalanobis Distance</div>
                   <div className="w-full h-24 flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-4 bg-[#191A1F] rounded-xl border border-[#2A2B33] overflow-hidden">
-                    {[18, 32, 60, 45, 80, 95, 65, 40, 75, 90, 100, 70, 50, 85, 90, 60, 35, 20].map((h, i) => (
+                    {[18, 26, 34, 40, 48, 62, 74, 88, 95, 84, 72, 58, 45, 38, 32, 28, 24, 20].map((h, i) => (
                       <div
                         key={i}
                         className="w-1 sm:w-2 rounded-full bg-gradient-to-t from-[#4778F5] to-[#60A5FA] transition-all duration-300 shrink-0"
@@ -178,9 +172,9 @@ export const SelectedWork: React.FC = () => {
                     ))}
                   </div>
                   <div className="flex flex-wrap justify-between gap-2 w-full px-1 text-[10px] text-[#71717A]">
-                    <span>Sample Rate: 48,000 Hz</span>
-                    <span>Energy: 412 RMS</span>
-                    <span>Latency: 18ms</span>
+                    <span>Model: Mahalanobis Contextual</span>
+                    <span>Persistence: Verified</span>
+                    <span>UI: Flutter Dashboard</span>
                   </div>
                 </div>
               )}
@@ -205,35 +199,35 @@ export const SelectedWork: React.FC = () => {
                 Autonomous AI Data Scientist
               </h3>
               <p className="text-sm text-[#D4D4D8] leading-relaxed mb-6">
-                Automated tabular data science system. Handles ingestion, automated exploratory data
-                analysis (EDA), statistical validation, missing value imputation, multi-algorithm training
-                (Random Forest, XGBoost), and cross-validated metric reports.
+                Multi-stage data science system featuring 21 orchestration states, 10+ analytical modules,
+                and 46 automated tests covering SQL generation and validation, statistical analysis,
+                hypothesis testing, anomaly detection, segmentation, and causal analysis.
               </p>
 
               {/* Data Science Metric Table Preview */}
               <div className="bg-[#101114] rounded-xl border border-[#2A2B33] p-4 mb-6 font-mono text-xs">
                 <div className="text-[11px] text-[#71717A] mb-2 flex justify-between">
-                  <span>Model Benchmark Results</span>
-                  <span className="text-[#10B981]">5-Fold CV</span>
+                  <span>Architecture Verification</span>
+                  <span className="text-[#10B981]">46 Automated Tests</span>
                 </div>
                 <div className="space-y-2">
                   <div className="flex justify-between items-center text-[#D4D4D8] border-b border-[#2A2B33]/60 pb-1.5">
-                    <span className="font-semibold text-white">Random Forest Classifier</span>
-                    <span className="text-[#34D399] tabular-nums font-bold">94.2% Acc / 0.93 F1</span>
+                    <span className="font-semibold text-white">Orchestration States</span>
+                    <span className="text-[#34D399] tabular-nums font-bold">21 States</span>
                   </div>
                   <div className="flex justify-between items-center text-[#A1A1AA] border-b border-[#2A2B33]/60 pb-1.5">
-                    <span>XGBoost Gradient Boost</span>
-                    <span className="tabular-nums">93.8% Acc / 0.92 F1</span>
+                    <span>Analytical Modules</span>
+                    <span className="tabular-nums">10+ Modules</span>
                   </div>
                   <div className="flex justify-between items-center text-[#71717A]">
-                    <span>Logistic Regression (Baseline)</span>
-                    <span className="tabular-nums">86.4% Acc / 0.84 F1</span>
+                    <span>Core Pipelines</span>
+                    <span>SQL, Hypothesis &amp; Causal</span>
                   </div>
                 </div>
               </div>
 
               <div className="flex flex-wrap gap-2 mb-6">
-                {['Python', 'Pandas', 'Scikit-Learn', 'Automated ML', 'Feature Engineering'].map((t) => (
+                {['Python', 'SQL Validation', 'Hypothesis Testing', 'Causal Analysis', '46 Automated Tests'].map((t) => (
                   <span
                     key={t}
                     className="text-xs px-2.5 py-1 rounded-md bg-[#101114] border border-[#2A2B33] text-[#A1A1AA] font-mono"
@@ -270,38 +264,38 @@ export const SelectedWork: React.FC = () => {
               </div>
 
               <h3 className="text-2xl font-bold text-white tracking-tight mb-2">
-                RAG Evaluation Platform
+                Six-Architecture RAG Evaluation Platform
               </h3>
               <p className="text-sm text-[#D4D4D8] leading-relaxed mb-6">
-                Diagnostic benchmarking platform for Retrieval-Augmented Generation architectures.
-                Evaluates chunking strategies, vector embeddings, context retrieval precision, answer
-                groundedness, and hallucination reduction.
+                Comparative retrieval and answer-quality benchmarking platform covering Naive RAG,
+                Hybrid RAG, Reranked RAG, Query-Rewrite RAG, GraphRAG, and Agentic RAG with grounding,
+                citation, latency, cost, and security analysis.
               </p>
 
               {/* RAG Metrics preview */}
               <div className="bg-[#101114] rounded-xl border border-[#2A2B33] p-4 mb-6 font-mono text-xs">
                 <div className="text-[11px] text-[#71717A] mb-2 flex justify-between">
-                  <span>RAG Triad Assessment</span>
-                  <span className="text-[#4778F5]">Cosine Distance</span>
+                  <span>6 Benchmarked Architectures</span>
+                  <span className="text-[#4778F5]">Grounding &amp; Security</span>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="p-2 rounded bg-[#191A1F] border border-[#2A2B33]">
-                    <div className="text-[10px] text-[#71717A]">Context Precision</div>
-                    <div className="text-sm font-bold text-[#34D399] tabular-nums mt-0.5">0.92</div>
+                    <div className="text-[10px] text-[#71717A]">Naive &amp; Hybrid</div>
+                    <div className="text-xs font-bold text-[#34D399] mt-0.5">Retrieval</div>
                   </div>
                   <div className="p-2 rounded bg-[#191A1F] border border-[#2A2B33]">
-                    <div className="text-[10px] text-[#71717A]">Faithfulness</div>
-                    <div className="text-sm font-bold text-[#34D399] tabular-nums mt-0.5">0.96</div>
+                    <div className="text-[10px] text-[#71717A]">Reranked &amp; Rewrite</div>
+                    <div className="text-xs font-bold text-[#34D399] mt-0.5">Precision</div>
                   </div>
                   <div className="p-2 rounded bg-[#191A1F] border border-[#2A2B33]">
-                    <div className="text-[10px] text-[#71717A]">Answer Relevance</div>
-                    <div className="text-sm font-bold text-[#60A5FA] tabular-nums mt-0.5">0.89</div>
+                    <div className="text-[10px] text-[#71717A]">Graph &amp; Agentic</div>
+                    <div className="text-xs font-bold text-[#60A5FA] mt-0.5">Reasoning</div>
                   </div>
                 </div>
               </div>
 
               <div className="flex flex-wrap gap-2 mb-6">
-                {['Vector Embeddings', 'Cosine Similarity', 'RAG Triad', 'Evaluation Suite', 'FastAPI'].map((t) => (
+                {['Naive & Hybrid RAG', 'Reranked & Rewrite', 'GraphRAG', 'Agentic RAG', 'Latency & Security'].map((t) => (
                   <span
                     key={t}
                     className="text-xs px-2.5 py-1 rounded-md bg-[#101114] border border-[#2A2B33] text-[#A1A1AA] font-mono"
